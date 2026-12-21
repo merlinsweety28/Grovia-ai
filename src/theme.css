@@ -1,0 +1,212 @@
+/* Shared theme motion and palette refinements. */
+.app,
+.app .sidebar,
+.app .topbar,
+.app .feature-card,
+.app .composer,
+.app .message-body,
+.app .nav-item,
+.app .chip,
+.app .new-chat,
+.app .theme-toggle,
+.app .settings-btn {
+  transition-property: background-color, background-image, color, border-color, box-shadow;
+  transition-duration: 320ms;
+  transition-timing-function: ease;
+}
+
+/* Ambient motion adds depth while keeping the interface content calm. */
+.app {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--bg);
+  background-image: none;
+}
+
+.app::before,
+.app::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: -24%;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.app::before {
+  opacity: .75;
+  background:
+    radial-gradient(ellipse 34% 30% at 68% 23%, rgba(34, 139, 76, .20), transparent 72%),
+    radial-gradient(ellipse 24% 27% at 22% 74%, rgba(35, 114, 68, .13), transparent 72%),
+    radial-gradient(ellipse 22% 23% at 88% 82%, rgba(18, 105, 74, .10), transparent 72%);
+  filter: blur(12px);
+  animation: ambient-drift 34s ease-in-out infinite alternate;
+}
+
+.app::after {
+  opacity: .4;
+  background-image:
+    radial-gradient(circle, rgba(145, 238, 168, .55) 0 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(119, 211, 153, .35) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(181, 239, 193, .3) 0 1px, transparent 2px);
+  background-size: 173px 191px, 227px 239px, 281px 263px;
+  background-position: 8px 18px, 73px 110px, 146px 39px;
+  mask-image: linear-gradient(110deg, transparent 5%, #000 45%, transparent 96%);
+  animation: particle-float 52s linear infinite;
+}
+
+.theme-light::before {
+  opacity: .8;
+  background:
+    radial-gradient(ellipse 34% 30% at 68% 23%, rgba(245, 184, 93, .18), transparent 72%),
+    radial-gradient(ellipse 25% 28% at 20% 76%, rgba(95, 181, 119, .15), transparent 72%),
+    radial-gradient(ellipse 24% 25% at 89% 79%, rgba(86, 175, 208, .13), transparent 72%);
+}
+
+.theme-light::after {
+  opacity: .34;
+  background-image:
+    radial-gradient(circle, rgba(47, 139, 76, .34) 0 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(224, 155, 62, .3) 0 1px, transparent 2px),
+    radial-gradient(circle, rgba(77, 156, 185, .26) 0 1px, transparent 2px);
+}
+
+@keyframes ambient-drift {
+  0% { transform: translate3d(-2%, -1%, 0) scale(1); }
+  50% { transform: translate3d(2%, 1%, 0) scale(1.035); }
+  100% { transform: translate3d(-1%, 2%, 0) scale(1.015); }
+}
+
+@keyframes particle-float {
+  from { transform: translate3d(-1%, -1%, 0); }
+  to { transform: translate3d(1.5%, 2%, 0); }
+}
+
+.theme-light .sidebar {
+  background: linear-gradient(160deg, rgba(255, 255, 251, .98), rgba(246, 250, 243, .98));
+}
+
+.theme-light .topbar {
+  background: rgba(255, 254, 250, .76);
+}
+
+.theme-light .new-chat {
+  color: #176b3d;
+  border-color: rgba(37, 139, 75, .2);
+  background: linear-gradient(110deg, #e7f5e8, #f2f8eb);
+}
+
+.theme-light .feature-card {
+  border-color: rgba(31, 101, 54, .13);
+  background: linear-gradient(145deg, #fffefa, #f0f8ed);
+  box-shadow: 0 7px 24px rgba(31, 76, 42, .055);
+}
+
+.theme-light .feature-card:nth-child(2) .feature-icon {
+  color: #c57928;
+  background: #fff1d9;
+}
+
+.theme-light .feature-card:nth-child(3) .feature-icon {
+  color: #277b9a;
+  background: #e4f4f7;
+}
+
+.theme-light .feature-card:nth-child(4) .feature-icon {
+  color: #ac7130;
+  background: #fff1df;
+}
+
+.theme-light .feature-tag {
+  color: #548263;
+}
+
+.theme-light .feature-card h2,
+.theme-light .welcome-wrap h1 {
+  color: #173b26;
+}
+
+.theme-light .welcome-wrap h1 em {
+  background-image: linear-gradient(90deg, #21824a, #36a15e 52%, #478b79);
+}
+
+.theme-light .eyebrow {
+  color: #487657;
+  border-color: rgba(39, 129, 69, .18);
+  background: rgba(222, 242, 221, .68);
+}
+
+.theme-light .chip {
+  border-color: rgba(31, 101, 54, .14);
+  background: rgba(255, 255, 252, .72);
+}
+
+.theme-light .chip:hover {
+  background: #eaf6e9;
+}
+
+.theme-light .composer {
+  border-color: rgba(36, 107, 57, .17);
+  background: linear-gradient(110deg, #fffefa, #f5faf2);
+}
+
+.theme-light .composer input::placeholder {
+  color: #839187;
+}
+
+.theme-light .message-body {
+  background: #f0f7ee;
+  color: #365240;
+}
+
+.theme-light .message.user .message-body {
+  background: linear-gradient(120deg, #21894d, #146d3c);
+  color: #fff;
+}
+
+.theme-light .message.user .message-body small {
+  color: #c4f0cf;
+}
+
+.theme-light .theme-toggle {
+  color: #a46619;
+  border-color: rgba(194, 135, 41, .25);
+  background: linear-gradient(145deg, #fff2d8, #ffe8bc);
+  box-shadow: 0 2px 10px rgba(215, 158, 62, .12);
+}
+
+.theme-light .theme-toggle:hover {
+  box-shadow: 0 0 0 3px rgba(227, 168, 73, .14);
+}
+
+.theme-dark .theme-toggle {
+  color: #b8efc6;
+  border-color: rgba(116, 218, 144, .2);
+  background: linear-gradient(145deg, rgba(45, 99, 59, .44), rgba(20, 48, 30, .7));
+}
+
+.theme-dark .theme-toggle:hover {
+  border-color: rgba(131, 237, 161, .55);
+  box-shadow: 0 0 16px rgba(71, 203, 111, .17);
+}
+
+.theme-symbol {
+  display: inline-block;
+  font-size: 16px;
+  line-height: 1;
+  animation: theme-icon-in 260ms cubic-bezier(.2, .8, .3, 1) both;
+}
+
+@keyframes theme-icon-in {
+  from { opacity: 0; transform: rotate(-35deg) scale(.65); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *, .app *::before, .app *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
