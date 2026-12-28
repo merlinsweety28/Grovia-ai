@@ -1,5 +1,16 @@
 # React + Vite
 
+## Run Grovia locally
+
+Start the API backend and Vite frontend in separate terminals:
+
+```sh
+npm run server
+npm run dev
+```
+
+The frontend proxies `/api` requests to `http://localhost:5000` in development. Set `API_PROXY_TARGET` if your backend runs on a different local address. For a separately hosted backend, set `VITE_API_URL` to its base URL when building the frontend.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

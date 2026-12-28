@@ -1,0 +1,620 @@
+import express from "express";
+import pool from "../db.js";
+import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { resolveProductPricing, SQL_IS_DISCOUNTED, SQL_SELLING_PRICE } from "../utils/pricing.js";
+
+const router = express.Router();
+
+const PRODUCT_SELECT = `
+    SELECT
+        p.id,
+        p.name,
+        p.category,
+        p.price,
+        p.original_price,
+        COALESCE(p.discount_percentage, 0) AS discount_percentage,
+        p.stock,
+        p.description,
+        p.brand,
+        p.expiry_date,
+        m.discounted_price,
+        COALESCE(m.unit, 'piece') AS unit,
+        m.image_url,
+        COALESCE(m.is_available, TRUE) AS is_available,
+        m.admin_rating_override,
+        m.admin_rating_note,
+        m.updated_at AS meta_updated_at,
+        ROUND(AVG(CASE WHEN r.is_hidden = FALSE THEN r.rating END)::numeric, 1) AS avg_customer_rating,
+        COUNT(CASE WHEN r.is_hidden = FALSE THEN r.id END)::int AS review_count,
+        COALESCE(
+            m.admin_rating_override,
+            ROUND(AVG(CASE WHEN r.is_hidden = FALSE THEN r.rating END)::numeric, 1)
+        ) AS rating
+    FROM products p
+    LEFT JOIN product_meta m ON m.product_id = p.id
+    LEFT JOIN product_reviews r ON r.product_id = p.id
+`;
+
+// GET /api/products
+router.get("/products", async (req, res) => {
+    try {
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
+        const offset = (page - 1) * limit;
+
+        const search = String(req.query.search || "").trim();
+        const category = String(req.query.category || "").trim();
+        const availability = String(req.query.availability || "").trim();
+        const minPrice = req.query.minPrice;
+        const maxPrice = req.query.maxPrice;
+        const discountedOnly = req.query.discounted === "true" || req.query.discounted === "1";
+        const minDiscount = req.query.minDiscount;
+        const sort = String(req.query.sort || "id_asc");
+
+        const conditions = [];
+        const values = [];
+
+        if (discountedOnly) {
+            conditions.push(SQL_IS_DISCOUNTED);
+        }
+
+        if (minDiscount !== undefined && minDiscount !== "") {
+            const pct = Number(minDiscount);
+            if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                return res.status(400).json({ success: false, message: "Invalid minimum discount percentage" });
+            }
+            values.push(pct);
+            conditions.push(`COALESCE(p.discount_percentage, 0) >= $${values.length}`);
+        }
+
+        if (search) {
+            values.push(`%${search}%`);
+            conditions.push(
+                `(p.name ILIKE $${values.length} OR COALESCE(p.description, '') ILIKE $${values.length} OR COALESCE(p.brand, '') ILIKE $${values.length})`
+            );
+        }
+
+        if (category) {
+            values.push(category);
+            conditions.push(`p.category = $${values.length}`);
+        }
+
+        if (availability === "in_stock") {
+            conditions.push(`COALESCE(m.is_available, TRUE) = TRUE AND COALESCE(p.stock, 0) > 0`);
+        } else if (availability === "low_stock") {
+            conditions.push(`COALESCE(p.stock, 0) > 0 AND COALESCE(p.stock, 0) <= 10`);
+        } else if (availability === "out_of_stock") {
+            conditions.push(`COALESCE(p.stock, 0) <= 0`);
+        } else if (availability === "unavailable") {
+            conditions.push(`COALESCE(m.is_available, TRUE) = FALSE`);
+        } else if (availability === "available") {
+            conditions.push(`COALESCE(m.is_available, TRUE) = TRUE`);
+        }
+
+        if (minPrice !== undefined && minPrice !== "") {
+            const num = Number(minPrice);
+            if (!Number.isFinite(num) || num < 0) {
+                return res.status(400).json({ success: false, message: "Invalid minimum price" });
+            }
+            values.push(num);
+            conditions.push(`COALESCE(m.discounted_price, p.price) >= $${values.length}`);
+        }
+
+        if (maxPrice !== undefined && maxPrice !== "") {
+            const num = Number(maxPrice);
+            if (!Number.isFinite(num) || num < 0) {
+                return res.status(400).json({ success: false, message: "Invalid maximum price" });
+            }
+            values.push(num);
+            conditions.push(`COALESCE(m.discounted_price, p.price) <= $${values.length}`);
+        }
+
+        const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+
+        const orderMap = {
+            id_asc: "p.id ASC",
+            id_desc: "p.id DESC",
+            price_asc: `${SQL_SELLING_PRICE} ASC, p.id ASC`,
+            price_desc: `${SQL_SELLING_PRICE} DESC, p.id ASC`,
+            discount_desc: "COALESCE(p.discount_percentage, 0) DESC, p.price ASC, p.id ASC",
+            name_asc: "p.name ASC, p.id ASC",
+            stock_asc: "COALESCE(p.stock, 0) ASC, p.id ASC",
+        };
+        const orderBy = orderMap[sort] || orderMap.id_asc;
+
+        const countResult = await pool.query(
+            `SELECT COUNT(DISTINCT p.id)::int AS total
+             FROM products p
+             LEFT JOIN product_meta m ON m.product_id = p.id
+             ${whereClause}`,
+            values
+        );
+
+        const total = countResult.rows[0].total;
+
+        const productsResult = await pool.query(
+            `${PRODUCT_SELECT}
+             ${whereClause}
+             GROUP BY p.id, m.product_id
+             ORDER BY ${orderBy}
+             LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+            [...values, limit, offset]
+        );
+
+        return res.json({
+            success: true,
+            total,
+            page,
+            limit,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+            products: productsResult.rows,
+        });
+    } catch (error) {
+        console.error("Product list error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to fetch products" });
+    }
+});
+
+// GET /api/deals (returns ONLY discounted products)
+router.get("/deals", async (req, res) => {
+    try {
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 24));
+        const offset = (page - 1) * limit;
+
+        const search = String(req.query.search || "").trim();
+        const category = String(req.query.category || "").trim();
+        const maxPrice = req.query.maxPrice;
+        const minDiscount = req.query.minDiscount;
+        const sort = String(req.query.sort || "discount_desc");
+
+        const conditions = [SQL_IS_DISCOUNTED];
+        const values = [];
+
+        if (req.query.availability !== "all") {
+            conditions.push(`COALESCE(m.is_available, TRUE) = TRUE`);
+        }
+
+        if (search) {
+            values.push(`%${search}%`);
+            conditions.push(
+                `(p.name ILIKE $${values.length} OR COALESCE(p.description, '') ILIKE $${values.length} OR COALESCE(p.brand, '') ILIKE $${values.length})`
+            );
+        }
+
+        if (category) {
+            values.push(category);
+            conditions.push(`LOWER(p.category) = LOWER($${values.length})`);
+        }
+
+        if (maxPrice !== undefined && maxPrice !== "") {
+            const num = Number(maxPrice);
+            if (!Number.isFinite(num) || num < 0) {
+                return res.status(400).json({ success: false, message: "Invalid maximum price" });
+            }
+            values.push(num);
+            conditions.push(`${SQL_SELLING_PRICE} <= $${values.length}`);
+        }
+
+        if (minDiscount !== undefined && minDiscount !== "") {
+            const pct = Number(minDiscount);
+            if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                return res.status(400).json({ success: false, message: "Invalid minimum discount percentage" });
+            }
+            values.push(pct);
+            conditions.push(`COALESCE(p.discount_percentage, 0) >= $${values.length}`);
+        }
+
+        const whereClause = `WHERE ${conditions.join(" AND ")}`;
+        const orderMap = {
+            discount_desc: "COALESCE(p.discount_percentage, 0) DESC, p.price ASC, p.id ASC",
+            price_asc: `${SQL_SELLING_PRICE} ASC, COALESCE(p.discount_percentage, 0) DESC, p.id ASC`,
+            price_desc: `${SQL_SELLING_PRICE} DESC, COALESCE(p.discount_percentage, 0) DESC, p.id ASC`,
+            newest: "COALESCE(m.updated_at, to_timestamp(0)) DESC, p.id DESC",
+        };
+        const orderBy = orderMap[sort] || orderMap.discount_desc;
+
+        const countResult = await pool.query(
+            `SELECT COUNT(DISTINCT p.id)::int AS total
+             FROM products p
+             LEFT JOIN product_meta m ON m.product_id = p.id
+             ${whereClause}`,
+            values
+        );
+        const total = countResult.rows[0].total;
+
+        const dealsResult = await pool.query(
+            `${PRODUCT_SELECT}
+             ${whereClause}
+             GROUP BY p.id, m.product_id
+             ORDER BY ${orderBy}
+             LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+            [...values, limit, offset]
+        );
+
+        return res.json({
+            success: true,
+            total,
+            page,
+            limit,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+            products: dealsResult.rows,
+        });
+    } catch (error) {
+        console.error("Deals list error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to fetch deals" });
+    }
+});
+
+// GET /api/categories
+router.get("/categories", async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT category, COUNT(*)::int AS count
+             FROM products
+             WHERE category IS NOT NULL
+             GROUP BY category
+             ORDER BY category ASC`
+        );
+        return res.json({
+            success: true,
+            categories: result.rows.map((r) => r.category),
+            details: result.rows,
+        });
+    } catch (error) {
+        console.error("Categories error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to fetch categories" });
+    }
+});
+
+// GET /api/products/:id
+router.get("/products/:id", async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+    try {
+        const prodRes = await pool.query(
+            `${PRODUCT_SELECT}
+             WHERE p.id = $1
+             GROUP BY p.id, m.product_id`,
+            [id]
+        );
+        if (prodRes.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+        const reviewsRes = await pool.query(
+            `SELECT r.id, r.rating, r.comment, r.created_at, r.updated_at, u.full_name AS author_name
+             FROM product_reviews r
+             JOIN app_users u ON u.id = r.user_id
+             WHERE r.product_id = $1 AND r.is_hidden = FALSE
+             ORDER BY r.updated_at DESC`,
+            [id]
+        );
+        return res.json({
+            success: true,
+            product: prodRes.rows[0],
+            reviews: reviewsRes.rows,
+        });
+    } catch (error) {
+        console.error("Product detail error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to fetch product details" });
+    }
+});
+
+// POST /api/products (Admin only)
+router.post("/products", requireAdmin, async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const name = String(req.body?.name || "").trim();
+        const category = req.body?.category ? String(req.body.category).trim() : null;
+        const pricing = resolveProductPricing({
+            price: req.body?.price,
+            original_price: req.body?.original_price,
+            discounted_price: req.body?.discounted_price,
+        });
+        if (pricing.error) return res.status(400).json({ success: false, message: pricing.error });
+
+        const stock = req.body?.stock !== undefined && req.body?.stock !== "" ? parseInt(req.body.stock, 10) : 0;
+        const description = req.body?.description ? String(req.body.description).trim() : null;
+        const brand = req.body?.brand ? String(req.body.brand).trim() : null;
+        const expiryDate = req.body?.expiry_date ? String(req.body.expiry_date).trim() : null;
+
+        const unit = req.body?.unit ? String(req.body.unit).trim() : "piece";
+        const imageUrl = req.body?.image_url ? String(req.body.image_url).trim() : null;
+        const isAvailable = req.body?.is_available !== undefined ? Boolean(req.body.is_available) : true;
+        const adminRatingOverride =
+            req.body?.admin_rating_override !== undefined && req.body?.admin_rating_override !== "" && req.body?.admin_rating_override !== null
+                ? Number(req.body.admin_rating_override)
+                : null;
+        const adminRatingNote = req.body?.admin_rating_note ? String(req.body.admin_rating_note).trim() : null;
+
+        if (!name) return res.status(400).json({ success: false, message: "Product name is required" });
+        if (!Number.isInteger(stock) || stock < 0) return res.status(400).json({ success: false, message: "Stock must be a non-negative integer" });
+        if (adminRatingOverride !== null && (!Number.isFinite(adminRatingOverride) || adminRatingOverride < 1 || adminRatingOverride > 5)) {
+            return res.status(400).json({ success: false, message: "Rating adjustment must be between 1 and 5" });
+        }
+
+        await client.query("BEGIN");
+        const insertProd = await client.query(
+            `INSERT INTO products (name, category, price, original_price, discount_percentage, stock, description, brand, expiry_date)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             RETURNING id`,
+            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null]
+        );
+        const newId = insertProd.rows[0].id;
+
+        await client.query(
+            `INSERT INTO product_meta (product_id, discounted_price, unit, image_url, is_available, admin_rating_override, admin_rating_note, updated_by, updated_at)
+             VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, NOW())`,
+            [newId, unit, imageUrl, isAvailable, adminRatingOverride, adminRatingNote, req.user.id]
+        );
+
+        await client.query("COMMIT");
+
+        const fullRes = await pool.query(
+            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id`,
+            [newId]
+        );
+        return res.status(201).json({ success: true, product: fullRes.rows[0] });
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Create product error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to create product" });
+    } finally {
+        client.release();
+    }
+});
+
+// PUT /api/products/:id (Admin only)
+router.put("/products/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+
+    const client = await pool.connect();
+    try {
+        const existingRes = await client.query("SELECT * FROM products WHERE id = $1", [id]);
+        if (existingRes.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+        const cur = existingRes.rows[0];
+
+        const name = req.body?.name !== undefined ? String(req.body.name).trim() : cur.name;
+        const category = req.body?.category !== undefined ? String(req.body.category).trim() || null : cur.category;
+        const pricing = resolveProductPricing({
+            price: req.body?.price,
+            original_price: req.body?.original_price,
+            discounted_price: req.body?.discounted_price,
+            fallbackPrice: cur.price,
+            fallbackOriginalPrice: cur.original_price,
+        });
+        if (pricing.error) return res.status(400).json({ success: false, message: pricing.error });
+
+        const stock = req.body?.stock !== undefined ? parseInt(req.body.stock, 10) : cur.stock;
+        const description = req.body?.description !== undefined ? String(req.body.description).trim() || null : cur.description;
+        const brand = req.body?.brand !== undefined ? String(req.body.brand).trim() || null : cur.brand;
+        const expiryDate = req.body?.expiry_date !== undefined ? (req.body.expiry_date ? String(req.body.expiry_date).trim() : null) : cur.expiry_date;
+
+        const unit = req.body?.unit ? String(req.body.unit).trim() : "piece";
+        const imageUrl = req.body?.image_url ? String(req.body.image_url).trim() : null;
+        const isAvailable = req.body?.is_available !== undefined ? Boolean(req.body.is_available) : true;
+        const adminRatingOverride =
+            req.body?.admin_rating_override !== undefined && req.body?.admin_rating_override !== "" && req.body?.admin_rating_override !== null
+                ? Number(req.body.admin_rating_override)
+                : null;
+        const adminRatingNote = req.body?.admin_rating_note ? String(req.body.admin_rating_note).trim() : null;
+
+        if (!name) return res.status(400).json({ success: false, message: "Product name is required" });
+        if (!Number.isInteger(stock) || stock < 0) return res.status(400).json({ success: false, message: "Stock must be a non-negative integer" });
+        if (adminRatingOverride !== null && (!Number.isFinite(adminRatingOverride) || adminRatingOverride < 1 || adminRatingOverride > 5)) {
+            return res.status(400).json({ success: false, message: "Rating adjustment must be between 1 and 5" });
+        }
+
+        await client.query("BEGIN");
+        await client.query(
+            `UPDATE products
+             SET name = $1, category = $2, price = $3, original_price = $4, discount_percentage = $5, stock = $6, description = $7, brand = $8, expiry_date = $9
+             WHERE id = $10`,
+            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null, id]
+        );
+
+        await client.query(
+            `INSERT INTO product_meta (product_id, discounted_price, unit, image_url, is_available, admin_rating_override, admin_rating_note, updated_by, updated_at)
+             VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, NOW())
+             ON CONFLICT (product_id) DO UPDATE SET
+                 discounted_price = NULL,
+                 unit = EXCLUDED.unit,
+                 image_url = EXCLUDED.image_url,
+                 is_available = EXCLUDED.is_available,
+                 admin_rating_override = EXCLUDED.admin_rating_override,
+                 admin_rating_note = EXCLUDED.admin_rating_note,
+                 updated_by = EXCLUDED.updated_by,
+                 updated_at = NOW()`,
+            [id, unit, imageUrl, isAvailable, adminRatingOverride, adminRatingNote, req.user.id]
+        );
+
+        await client.query("COMMIT");
+
+        const fullRes = await pool.query(
+            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id`,
+            [id]
+        );
+        return res.json({ success: true, product: fullRes.rows[0] });
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Update product error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update product" });
+    } finally {
+        client.release();
+    }
+});
+
+// DELETE /api/products/:id (Admin only)
+router.delete("/products/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+    try {
+        const delRes = await pool.query("DELETE FROM products WHERE id = $1 RETURNING id, name", [id]);
+        if (delRes.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+        return res.json({ success: true, deleted: delRes.rows[0] });
+    } catch (error) {
+        console.error("Delete product error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to delete product" });
+    }
+});
+
+// POST /api/products/:id/reviews (Authenticated customer/admin)
+router.post("/products/:id/reviews", requireAuth, async (req, res) => {
+    const productId = parseInt(req.params.id, 10);
+    const rating = parseInt(req.body?.rating, 10);
+    const comment = req.body?.comment ? String(req.body.comment).trim().slice(0, 1000) : null;
+
+    if (!Number.isInteger(productId) || productId <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return res.status(400).json({ success: false, message: "Rating must be an integer from 1 to 5" });
+    }
+
+    try {
+        const exists = await pool.query("SELECT id FROM products WHERE id = $1", [productId]);
+        if (exists.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+
+        const result = await pool.query(
+            `INSERT INTO product_reviews (product_id, user_id, rating, comment, updated_at)
+             VALUES ($1, $2, $3, $4, NOW())
+             ON CONFLICT (product_id, user_id) DO UPDATE SET
+                 rating = EXCLUDED.rating,
+                 comment = EXCLUDED.comment,
+                 is_hidden = FALSE,
+                 updated_at = NOW()
+             RETURNING *`,
+            [productId, req.user.id, rating, comment]
+        );
+        return res.status(201).json({ success: true, review: result.rows[0] });
+    } catch (error) {
+        console.error("Review submit error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to submit review" });
+    }
+});
+
+// Admin Dashboard summary
+router.get("/admin/dashboard", requireAdmin, async (req, res) => {
+    try {
+        const [prodCount, catCount, custCount, orderCount, lowStockCount, discountedCount, recentUpdates, recentOrders, lowStockList] =
+            await Promise.all([
+                pool.query("SELECT COUNT(*)::int AS total FROM products"),
+                pool.query("SELECT COUNT(DISTINCT category)::int AS total FROM products WHERE category IS NOT NULL"),
+                pool.query("SELECT COUNT(*)::int AS total FROM app_users WHERE role = 'customer'"),
+                pool.query("SELECT COUNT(*)::int AS total FROM orders"),
+                pool.query("SELECT COUNT(*)::int AS total FROM products WHERE COALESCE(stock, 0) <= 10"),
+                pool.query(`SELECT COUNT(*)::int AS total FROM products p WHERE ${SQL_IS_DISCOUNTED}`),
+                pool.query(
+                    `SELECT p.id, p.name, p.category, p.price, p.original_price, COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, m.updated_at
+                     FROM product_meta m
+                     JOIN products p ON p.id = m.product_id
+                     ORDER BY m.updated_at DESC
+                     LIMIT 6`
+                ),
+                pool.query(
+                    `SELECT o.id, o.total, o.status, o.created_at, u.full_name AS customer_name, u.username
+                     FROM orders o
+                     JOIN app_users u ON u.id = o.user_id
+                     ORDER BY o.created_at DESC
+                     LIMIT 6`
+                ),
+                pool.query(
+                    `SELECT id, name, category, price, stock
+                     FROM products
+                     WHERE COALESCE(stock, 0) <= 10
+                     ORDER BY COALESCE(stock, 0) ASC, id ASC
+                     LIMIT 8`
+                ),
+            ]);
+
+        return res.json({
+            success: true,
+            stats: {
+                totalProducts: prodCount.rows[0].total,
+                totalCategories: catCount.rows[0].total,
+                totalCustomers: custCount.rows[0].total,
+                totalOrders: orderCount.rows[0].total,
+                lowStockProducts: lowStockCount.rows[0].total,
+                discountedProducts: discountedCount.rows[0].total,
+            },
+            recentUpdates: recentUpdates.rows,
+            recentOrders: recentOrders.rows,
+            lowStockList: lowStockList.rows,
+        });
+    } catch (error) {
+        console.error("Admin dashboard error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load dashboard metrics" });
+    }
+});
+
+// Admin Review moderation
+router.get("/admin/reviews", requireAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT r.id, r.product_id, r.rating, r.comment, r.is_hidden, r.created_at, r.updated_at,
+                    p.name AS product_name, u.username AS author_username, u.full_name AS author_name
+             FROM product_reviews r
+             JOIN products p ON p.id = r.product_id
+             JOIN app_users u ON u.id = r.user_id
+             ORDER BY r.updated_at DESC
+             LIMIT 100`
+        );
+        return res.json({ success: true, reviews: result.rows });
+    } catch (error) {
+        console.error("Admin reviews error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load reviews" });
+    }
+});
+
+router.patch("/admin/reviews/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid review ID" });
+    }
+    try {
+        const isHidden = Boolean(req.body?.is_hidden);
+        const result = await pool.query(
+            "UPDATE product_reviews SET is_hidden = $1, updated_at = NOW() WHERE id = $2 RETURNING *",
+            [isHidden, id]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Review not found" });
+        }
+        return res.json({ success: true, review: result.rows[0] });
+    } catch (error) {
+        console.error("Moderate review error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update review" });
+    }
+});
+
+router.delete("/admin/reviews/:id", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid review ID" });
+    }
+    try {
+        const result = await pool.query("DELETE FROM product_reviews WHERE id = $1 RETURNING id", [id]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Review not found" });
+        }
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("Delete review error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to delete review" });
+    }
+});
+
+export default router;
