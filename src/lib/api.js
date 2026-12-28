@@ -36,7 +36,11 @@ export async function apiRequest(path, options = {}) {
       headers,
     });
   } catch {
-    const err = new Error("Backend server is not reachable on port 5000. Start the Grovia backend server and try again.");
+    const err = new Error(
+      API_BASE_URL
+        ? "Unable to reach the Grovia server. Please wait a moment and try again."
+        : "Backend server is not reachable on port 5000. Start the Grovia backend server and try again."
+    );
     err.status = 0;
     throw err;
   }
@@ -47,9 +51,11 @@ export async function apiRequest(path, options = {}) {
   if (!res.ok || data.success === false) {
     const fallback =
       !isJson && res.status >= 500
-        ? "Backend server is not responding on port 5000. Start the Grovia backend server and try again."
+        ? API_BASE_URL
+          ? "The Grovia server is temporarily unavailable. Please try again shortly."
+          : "Backend server is not responding on port 5000. Start the Grovia backend server and try again."
         : !isJson && res.status === 404
-        ? `API endpoint not found (${path}). Ensure the Grovia backend server is running.`
+        ? `API endpoint not found (${path}).`
         : `Request failed (${res.status})`;
     const err = new Error(data.message || fallback);
     err.status = res.status;
