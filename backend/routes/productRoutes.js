@@ -233,8 +233,8 @@ router.get("/deals", async (req, res) => {
             discount_desc: "ad.deal_discount_percentage DESC, ad.deal_discounted_price ASC, p.id ASC",
             price_asc: "ad.deal_discounted_price ASC, ad.deal_discount_percentage DESC, p.id ASC",
             price_desc: "ad.deal_discounted_price DESC, ad.deal_discount_percentage DESC, p.id ASC",
-            ending_soon: "ad.deal_expiry_date ASC, ad.deal_discount_percentage DESC",
-            newest: "ad.deal_start_date DESC, ad.deal_id DESC",
+            ending_soon: "ad.deal_expiry_date ASC NULLS LAST, ad.deal_discount_percentage DESC, ad.deal_id DESC",
+            newest: "MAX(ad.deal_created_at) DESC NULLS LAST, ad.deal_id DESC",
         };
         const orderBy = orderMap[sort] || orderMap.discount_desc;
 

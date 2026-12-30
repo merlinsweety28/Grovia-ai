@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import ProductImage from "./ProductImage.jsx";
 import { IconCart, IconCheck, IconClock, IconClose, IconSearch, IconSparkle, IconStar, IconTag } from "./Icons.jsx";
 import { PREDEFINED_PROMOTIONS, isPromotionActive } from "../data/predefinedPromotions.js";
+import { sortFeaturedPromotions } from "../lib/dealSorting.js";
 
 const DEAL_SECTIONS = [
   { key: "all", label: "All Active Deals", desc: "Fresh savings from Grovia and current administrator promotions." },
@@ -50,11 +51,13 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [addedId, setAddedId] = useState(null);
+  const dealsRequestId = useRef(0);
 
   const pageLimit = 12;
   const totalPages = Math.max(1, Math.ceil(total / pageLimit));
 
   const loadDeals = useCallback(async () => {
+    const requestId = ++dealsRequestId.current;
     setLoading(true);
     setError("");
     try {
@@ -68,12 +71,14 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
       if (category) params.set("category", category);
       if (maxPrice !== "" && Number(maxPrice) >= 0) params.set("maxPrice", maxPrice);
       const data = await apiRequest(`/api/deals?${params.toString()}`);
-      setDeals(data.products || []);
-      setTotal(data.total || 0);
+      if (requestId === dealsRequestId.current) {
+        setDeals(data.products || []);
+        setTotal(data.total || 0);
+      }
     } catch (err) {
-      setError(err.message);
+      if (requestId === dealsRequestId.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (requestId === dealsRequestId.current) setLoading(false);
     }
   }, [page, activeDealType, search, category, maxPrice, sort]);
 
@@ -141,12 +146,12 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
   };
 
   const currentSection = DEAL_SECTIONS.find((s) => s.key === activeDealType) || DEAL_SECTIONS[0];
-  const featuredPromotions = PREDEFINED_PROMOTIONS
+  const featuredPromotions = sortFeaturedPromotions(PREDEFINED_PROMOTIONS
     .filter((offer) => isPromotionActive(offer))
     .filter((offer) => activeDealType === "all" || offer.dealType === activeDealType)
     .filter((offer) => !category || offer.category.toLowerCase() === category.toLowerCase())
     .filter((offer) => !search.trim() || `${offer.name} ${offer.category} ${offer.badge}`.toLowerCase().includes(search.trim().toLowerCase()))
-    .filter((offer) => maxPrice === "" || offer.discountedPrice <= Number(maxPrice));
+    .filter((offer) => maxPrice === "" || offer.discountedPrice <= Number(maxPrice)), sort);
   const shownTotal = total + featuredPromotions.length;
   const visibleCategories = [...new Set([...categories, "Personal Care"])].sort();
 

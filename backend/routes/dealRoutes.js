@@ -17,6 +17,7 @@ export const ACTIVE_DEAL_JOIN = `
       d.discounted_price AS deal_discounted_price,
       d.start_date AS deal_start_date,
       d.expiry_date AS deal_expiry_date,
+      d.created_at AS deal_created_at,
       d.is_active AS deal_is_active
     FROM product_deals d
     WHERE d.product_id = p.id
