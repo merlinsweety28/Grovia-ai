@@ -9,6 +9,8 @@ import productRoutes from "./routes/productRoutes.js";
 import shopRoutes from "./routes/shopRoutes.js";
 import featureRoutes from "./routes/featureRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
+import dealRoutes from "./routes/dealRoutes.js";
+import comboRoutes from "./routes/comboRoutes.js";
 import { isAiConfigured } from "./services/aiService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,6 +81,8 @@ app.use("/api", productRoutes);
 app.use("/api", shopRoutes);
 app.use("/api", featureRoutes);
 app.use("/api", chatRoutes);
+app.use("/api", dealRoutes);
+app.use("/api", comboRoutes);
 
 // Global error handler (never leaks stack traces or DB secrets)
 app.use((err, req, res, _next) => {

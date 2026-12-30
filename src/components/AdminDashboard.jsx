@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, calculateDiscountPercentage, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import CategoryDropdown from "./CategoryDropdown.jsx";
+import AdminDealsTab from "./AdminDealsTab.jsx";
 
 const EMPTY_PRODUCT = {
   name: "",
@@ -245,6 +246,7 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
         {[
           ["overview", "Overview"],
           ["products", "Products CRUD"],
+          ["deals", "Deals & Promos"],
           ["orders", "Orders"],
           ["reviews", "Ratings & Reviews"],
         ].map(([k, label]) => (
@@ -399,6 +401,10 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
             <button type="button" className="catalog-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next →</button>
           </div>
         </>
+      )}
+
+      {tab === "deals" && (
+        <AdminDealsTab onDealsChanged={() => { loadOverview(); loadProducts(); }} />
       )}
 
       {tab === "orders" && (

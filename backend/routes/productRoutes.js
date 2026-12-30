@@ -1,23 +1,35 @@
 import express from "express";
 import pool from "../db.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
-import { resolveProductPricing, SQL_IS_DISCOUNTED, SQL_SELLING_PRICE } from "../utils/pricing.js";
+import { resolveProductPricing } from "../utils/pricing.js";
+import { ACTIVE_DEAL_JOIN, DEAL_TYPES } from "./dealRoutes.js";
+import { STORE_CATEGORY_MAP } from "../utils/storeCategories.js";
 
 const router = express.Router();
+
+// Normal products always show their original price with 0% discount.
+// Only active, non-expired rows in product_deals display a discount.
+const EFFECTIVE_SELLING_SQL = `COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price))`;
+const EFFECTIVE_DISCOUNT_PCT_SQL = `COALESCE(ad.deal_discount_percentage, 0)`;
 
 const PRODUCT_SELECT = `
     SELECT
         p.id,
         p.name,
         p.category,
-        p.price,
-        p.original_price,
-        COALESCE(p.discount_percentage, 0) AS discount_percentage,
+        ${EFFECTIVE_SELLING_SQL} AS price,
+        CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS original_price,
+        ${EFFECTIVE_DISCOUNT_PCT_SQL} AS discount_percentage,
         p.stock,
         p.description,
         p.brand,
         p.expiry_date,
-        m.discounted_price,
+        ad.deal_discounted_price AS discounted_price,
+        ad.deal_id,
+        ad.deal_type,
+        ad.deal_start_date,
+        ad.deal_expiry_date,
+        (ad.deal_id IS NOT NULL) AS has_active_deal,
         COALESCE(m.unit, 'piece') AS unit,
         m.image_url,
         COALESCE(m.is_available, TRUE) AS is_available,
@@ -31,6 +43,7 @@ const PRODUCT_SELECT = `
             ROUND(AVG(CASE WHEN r.is_hidden = FALSE THEN r.rating END)::numeric, 1)
         ) AS rating
     FROM products p
+    ${ACTIVE_DEAL_JOIN}
     LEFT JOIN product_meta m ON m.product_id = p.id
     LEFT JOIN product_reviews r ON r.product_id = p.id
 `;
@@ -44,6 +57,7 @@ router.get("/products", async (req, res) => {
 
         const search = String(req.query.search || "").trim();
         const category = String(req.query.category || "").trim();
+        const storeCategory = String(req.query.storeCategory || "").trim();
         const availability = String(req.query.availability || "").trim();
         const minPrice = req.query.minPrice;
         const maxPrice = req.query.maxPrice;
@@ -55,7 +69,7 @@ router.get("/products", async (req, res) => {
         const values = [];
 
         if (discountedOnly) {
-            conditions.push(SQL_IS_DISCOUNTED);
+            conditions.push(`ad.deal_id IS NOT NULL`);
         }
 
         if (minDiscount !== undefined && minDiscount !== "") {
@@ -64,7 +78,7 @@ router.get("/products", async (req, res) => {
                 return res.status(400).json({ success: false, message: "Invalid minimum discount percentage" });
             }
             values.push(pct);
-            conditions.push(`COALESCE(p.discount_percentage, 0) >= $${values.length}`);
+            conditions.push(`${EFFECTIVE_DISCOUNT_PCT_SQL} >= $${values.length}`);
         }
 
         if (search) {
@@ -74,7 +88,9 @@ router.get("/products", async (req, res) => {
             );
         }
 
-        if (category) {
+        if (storeCategory && storeCategory !== "all" && STORE_CATEGORY_MAP[storeCategory] && !STORE_CATEGORY_MAP[storeCategory].isComboLink) {
+            conditions.push(`(${STORE_CATEGORY_MAP[storeCategory].sql})`);
+        } else if (category) {
             values.push(category);
             conditions.push(`p.category = $${values.length}`);
         }
@@ -97,7 +113,7 @@ router.get("/products", async (req, res) => {
                 return res.status(400).json({ success: false, message: "Invalid minimum price" });
             }
             values.push(num);
-            conditions.push(`COALESCE(m.discounted_price, p.price) >= $${values.length}`);
+            conditions.push(`${EFFECTIVE_SELLING_SQL} >= $${values.length}`);
         }
 
         if (maxPrice !== undefined && maxPrice !== "") {
@@ -106,7 +122,7 @@ router.get("/products", async (req, res) => {
                 return res.status(400).json({ success: false, message: "Invalid maximum price" });
             }
             values.push(num);
-            conditions.push(`COALESCE(m.discounted_price, p.price) <= $${values.length}`);
+            conditions.push(`${EFFECTIVE_SELLING_SQL} <= $${values.length}`);
         }
 
         const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -114,9 +130,9 @@ router.get("/products", async (req, res) => {
         const orderMap = {
             id_asc: "p.id ASC",
             id_desc: "p.id DESC",
-            price_asc: `${SQL_SELLING_PRICE} ASC, p.id ASC`,
-            price_desc: `${SQL_SELLING_PRICE} DESC, p.id ASC`,
-            discount_desc: "COALESCE(p.discount_percentage, 0) DESC, p.price ASC, p.id ASC",
+            price_asc: `${EFFECTIVE_SELLING_SQL} ASC, p.id ASC`,
+            price_desc: `${EFFECTIVE_SELLING_SQL} DESC, p.id ASC`,
+            discount_desc: `${EFFECTIVE_DISCOUNT_PCT_SQL} DESC, ${EFFECTIVE_SELLING_SQL} ASC, p.id ASC`,
             name_asc: "p.name ASC, p.id ASC",
             stock_asc: "COALESCE(p.stock, 0) ASC, p.id ASC",
         };
@@ -125,6 +141,7 @@ router.get("/products", async (req, res) => {
         const countResult = await pool.query(
             `SELECT COUNT(DISTINCT p.id)::int AS total
              FROM products p
+             ${ACTIVE_DEAL_JOIN}
              LEFT JOIN product_meta m ON m.product_id = p.id
              ${whereClause}`,
             values
@@ -135,7 +152,7 @@ router.get("/products", async (req, res) => {
         const productsResult = await pool.query(
             `${PRODUCT_SELECT}
              ${whereClause}
-             GROUP BY p.id, m.product_id
+             GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date
              ORDER BY ${orderBy}
              LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
             [...values, limit, offset]
@@ -155,7 +172,7 @@ router.get("/products", async (req, res) => {
     }
 });
 
-// GET /api/deals (returns ONLY discounted products)
+// GET /api/deals (returns ONLY active, non-expired admin-curated deals from product_deals)
 router.get("/deals", async (req, res) => {
     try {
         const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -164,12 +181,18 @@ router.get("/deals", async (req, res) => {
 
         const search = String(req.query.search || "").trim();
         const category = String(req.query.category || "").trim();
+        const dealType = String(req.query.dealType || "").trim();
         const maxPrice = req.query.maxPrice;
         const minDiscount = req.query.minDiscount;
         const sort = String(req.query.sort || "discount_desc");
 
-        const conditions = [SQL_IS_DISCOUNTED];
+        const conditions = ["ad.deal_id IS NOT NULL"];
         const values = [];
+
+        if (dealType && DEAL_TYPES.includes(dealType)) {
+            values.push(dealType);
+            conditions.push(`ad.deal_type = $${values.length}`);
+        }
 
         if (req.query.availability !== "all") {
             conditions.push(`COALESCE(m.is_available, TRUE) = TRUE`);
@@ -193,7 +216,7 @@ router.get("/deals", async (req, res) => {
                 return res.status(400).json({ success: false, message: "Invalid maximum price" });
             }
             values.push(num);
-            conditions.push(`${SQL_SELLING_PRICE} <= $${values.length}`);
+            conditions.push(`ad.deal_discounted_price <= $${values.length}`);
         }
 
         if (minDiscount !== undefined && minDiscount !== "") {
@@ -202,21 +225,23 @@ router.get("/deals", async (req, res) => {
                 return res.status(400).json({ success: false, message: "Invalid minimum discount percentage" });
             }
             values.push(pct);
-            conditions.push(`COALESCE(p.discount_percentage, 0) >= $${values.length}`);
+            conditions.push(`ad.deal_discount_percentage >= $${values.length}`);
         }
 
         const whereClause = `WHERE ${conditions.join(" AND ")}`;
         const orderMap = {
-            discount_desc: "COALESCE(p.discount_percentage, 0) DESC, p.price ASC, p.id ASC",
-            price_asc: `${SQL_SELLING_PRICE} ASC, COALESCE(p.discount_percentage, 0) DESC, p.id ASC`,
-            price_desc: `${SQL_SELLING_PRICE} DESC, COALESCE(p.discount_percentage, 0) DESC, p.id ASC`,
-            newest: "COALESCE(m.updated_at, to_timestamp(0)) DESC, p.id DESC",
+            discount_desc: "ad.deal_discount_percentage DESC, ad.deal_discounted_price ASC, p.id ASC",
+            price_asc: "ad.deal_discounted_price ASC, ad.deal_discount_percentage DESC, p.id ASC",
+            price_desc: "ad.deal_discounted_price DESC, ad.deal_discount_percentage DESC, p.id ASC",
+            ending_soon: "ad.deal_expiry_date ASC, ad.deal_discount_percentage DESC",
+            newest: "ad.deal_start_date DESC, ad.deal_id DESC",
         };
         const orderBy = orderMap[sort] || orderMap.discount_desc;
 
         const countResult = await pool.query(
             `SELECT COUNT(DISTINCT p.id)::int AS total
              FROM products p
+             ${ACTIVE_DEAL_JOIN}
              LEFT JOIN product_meta m ON m.product_id = p.id
              ${whereClause}`,
             values
@@ -226,7 +251,7 @@ router.get("/deals", async (req, res) => {
         const dealsResult = await pool.query(
             `${PRODUCT_SELECT}
              ${whereClause}
-             GROUP BY p.id, m.product_id
+             GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date
              ORDER BY ${orderBy}
              LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
             [...values, limit, offset]
@@ -277,7 +302,7 @@ router.get("/products/:id", async (req, res) => {
         const prodRes = await pool.query(
             `${PRODUCT_SELECT}
              WHERE p.id = $1
-             GROUP BY p.id, m.product_id`,
+             GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date`,
             [id]
         );
         if (prodRes.rows.length === 0) {
@@ -353,7 +378,7 @@ router.post("/products", requireAdmin, async (req, res) => {
         await client.query("COMMIT");
 
         const fullRes = await pool.query(
-            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id`,
+            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date`,
             [newId]
         );
         return res.status(201).json({ success: true, product: fullRes.rows[0] });
@@ -438,7 +463,7 @@ router.put("/products/:id", requireAdmin, async (req, res) => {
         await client.query("COMMIT");
 
         const fullRes = await pool.query(
-            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id`,
+            `${PRODUCT_SELECT} WHERE p.id = $1 GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date`,
             [id]
         );
         return res.json({ success: true, product: fullRes.rows[0] });
@@ -516,7 +541,7 @@ router.get("/admin/dashboard", requireAdmin, async (req, res) => {
                 pool.query("SELECT COUNT(*)::int AS total FROM app_users WHERE role = 'customer'"),
                 pool.query("SELECT COUNT(*)::int AS total FROM orders"),
                 pool.query("SELECT COUNT(*)::int AS total FROM products WHERE COALESCE(stock, 0) <= 10"),
-                pool.query(`SELECT COUNT(*)::int AS total FROM products p WHERE ${SQL_IS_DISCOUNTED}`),
+                pool.query(`SELECT COUNT(DISTINCT product_id)::int AS total FROM product_deals WHERE is_active = TRUE AND start_date <= NOW() AND expiry_date > NOW()`),
                 pool.query(
                     `SELECT p.id, p.name, p.category, p.price, p.original_price, COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, m.updated_at
                      FROM product_meta m

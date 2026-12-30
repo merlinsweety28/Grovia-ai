@@ -8,6 +8,7 @@ import {
     retrieveDatabaseContext,
     streamAiCompletion,
 } from "../services/aiService.js";
+import { handleAiCartOrComboIntent } from "../services/aiCartService.js";
 
 const router = express.Router();
 
@@ -163,6 +164,32 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
         }
 
         sendEvent("status", { stage: "Understanding your request..." });
+
+        // Handle natural-language shopping cart and Smart Cooking Combo operations directly in Neon
+        const directIntent = await handleAiCartOrComboIntent(req.user.id, content);
+        if (directIntent && directIntent.handled) {
+            if (directIntent.cart) {
+                sendEvent("cart", { cart: directIntent.cart });
+            }
+            if (Array.isArray(directIntent.products) && directIntent.products.length > 0) {
+                sendEvent("products", { products: directIntent.products });
+            }
+            sendEvent("delta", { text: directIntent.text });
+            const savedRes = await pool.query(
+                `INSERT INTO chat_messages (conversation_id, sender, content, metadata)
+                 VALUES ($1, 'assistant', $2, $3::jsonb)
+                 RETURNING id, conversation_id, sender, content, metadata, feedback, created_at`,
+                [
+                    convId,
+                    directIntent.text,
+                    JSON.stringify({ products: directIntent.products || [], aiConfigured: true, action: "cart_or_combo" }),
+                ]
+            );
+            await pool.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1", [convId]);
+            sendEvent("done", { message: savedRes.rows[0], aiConfigured: true });
+            res.end();
+            return;
+        }
 
         const historyRes = await pool.query(
             "SELECT sender, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at ASC, id ASC LIMIT 20",

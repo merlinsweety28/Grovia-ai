@@ -57,11 +57,11 @@ const features = [
 ];
 
 const suggestions = [
-  "Show me today's best deals and discounts",
-  "Create a grocery list under ₹2000",
-  "Which products are available in the beverages category?",
-  "Compare the prices of available cooking oils",
-  "Which products are currently low in stock?",
+  "Add 2 kg rice to my cart",
+  "Add 1 litre milk",
+  "Show me the biryani combo",
+  "Add the pasta combo to my cart",
+  "Show my cart",
 ];
 
 const PAGE_LABELS = {
@@ -393,6 +393,8 @@ function App() {
 
         if (eventName === "status") {
           setAiStatus(payload.stage || "");
+        } else if (eventName === "cart" && payload.cart) {
+          setCart(payload.cart);
         } else if (eventName === "products") {
           setMessages((prev) => prev.map((m) => (m.id === tempBotId ? { ...m, metadata: { ...m.metadata, products: payload.products || [] } } : m)));
         } else if (eventName === "delta") {
@@ -496,6 +498,7 @@ function App() {
           onCartAdded={showCartToast}
           subTab={tabMap[active] || "shop"}
           onSubTabChange={(nextTab) => navigate(reverseMap[nextTab] || "Products")}
+          onOpenCombos={() => navigate("Combos")}
           refreshKey={refreshKey}
         />
       );

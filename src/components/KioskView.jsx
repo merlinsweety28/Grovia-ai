@@ -22,6 +22,7 @@ export default function KioskView({
   onCartAdded,
   subTab: controlledSubTab,
   onSubTabChange,
+  onOpenCombos,
   refreshKey = 0,
 }) {
   const [localSubTab, setLocalSubTab] = useState("shop");
@@ -29,9 +30,9 @@ export default function KioskView({
   const setSubTab = onSubTabChange ?? setLocalSubTab;
   const [products, setProducts] = useState([]);
   const [spotlightDeals, setSpotlightDeals] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [storeCategories, setStoreCategories] = useState([]);
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [storeCategory, setStoreCategory] = useState("all");
   const [sort, setSort] = useState("id_asc");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -63,7 +64,7 @@ export default function KioskView({
         sort,
       });
       if (search.trim()) params.set("search", search.trim());
-      if (category) params.set("category", category);
+      if (storeCategory && storeCategory !== "all") params.set("storeCategory", storeCategory);
       const data = await apiRequest(`/api/products?${params.toString()}`);
       setProducts(data.products || []);
       setTotal(data.total || 0);
@@ -72,7 +73,7 @@ export default function KioskView({
     } finally {
       setLoading(false);
     }
-  }, [page, search, category, sort]);
+  }, [page, search, storeCategory, sort]);
 
   const loadCart = useCallback(async () => {
     if (onReloadCart) {
@@ -98,8 +99,8 @@ export default function KioskView({
   }, [user]);
 
   useEffect(() => {
-    apiRequest("/api/categories").then((d) => setCategories(d.categories || [])).catch(() => {});
-    apiRequest("/api/deals?limit=4&sort=discount_desc").then((d) => setSpotlightDeals(d.products || [])).catch(() => {});
+    apiRequest("/api/store-categories").then((d) => setStoreCategories(d.categories || [])).catch(() => {});
+    apiRequest("/api/deals?dealType=hot_deal&limit=4&sort=discount_desc").then((d) => setSpotlightDeals(d.products || [])).catch(() => {});
   }, [refreshKey]);
 
   useEffect(() => { loadProducts(); }, [loadProducts, refreshKey]);
@@ -229,12 +230,12 @@ export default function KioskView({
 
       {subTab === "shop" && (
         <>
-          {spotlightDeals.length > 0 && !search.trim() && !category && page === 1 && (
-            <section className="deal-spotlight panel-card" aria-label="Featured Deals">
+          {spotlightDeals.length > 0 && !search.trim() && storeCategory === "all" && page === 1 && (
+            <section className="deal-spotlight panel-card" aria-label="Today's Hot Deals">
               <div className="panel-head-row">
                 <div>
                   <span className="eyebrow"><IconSparkle size={11} className="spark" /> HOT TODAY</span>
-                  <h3>Featured Discounts</h3>
+                  <h3>Today&apos;s Hot Deals</h3>
                 </div>
                 <button type="button" className="catalog-btn-sm" onClick={() => setSubTab("deals")}>
                   View all deals →
@@ -283,9 +284,28 @@ export default function KioskView({
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               />
             </div>
-            <select className="catalog-select" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
-              <option value="">All Categories</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            <select
+              className="catalog-select"
+              value={storeCategory}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (next === "combo_meals" && onOpenCombos) {
+                  onOpenCombos();
+                  return;
+                }
+                setStoreCategory(next);
+                setPage(1);
+              }}
+            >
+              {storeCategories.length === 0 ? (
+                <option value="all">All Products</option>
+              ) : (
+                storeCategories.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label} ({c.count.toLocaleString("en-IN")})
+                  </option>
+                ))
+              )}
             </select>
             <select className="catalog-select" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
               <option value="id_asc">Featured</option>
@@ -296,23 +316,26 @@ export default function KioskView({
             </select>
           </div>
 
-          {categories.length > 0 && (
-            <div className="category-chips" role="tablist" aria-label="Filter by category">
-              <button
-                type="button"
-                className={`cat-chip ${category === "" ? "active" : ""}`}
-                onClick={() => { setCategory(""); setPage(1); }}
-              >
-                All
-              </button>
-              {categories.map((c) => (
+          {storeCategories.length > 0 && (
+            <div className="category-chips category-chips-scroll" role="tablist" aria-label="Store categories">
+              {storeCategories.map((c) => (
                 <button
-                  key={c}
+                  key={c.key}
                   type="button"
-                  className={`cat-chip ${category === c ? "active" : ""}`}
-                  onClick={() => { setCategory(c); setPage(1); }}
+                  role="tab"
+                  aria-selected={!c.isComboLink && storeCategory === c.key}
+                  className={`cat-chip ${!c.isComboLink && storeCategory === c.key ? "active" : ""}`}
+                  onClick={() => {
+                    if (c.isComboLink && onOpenCombos) {
+                      onOpenCombos();
+                      return;
+                    }
+                    setStoreCategory(c.key);
+                    setPage(1);
+                  }}
                 >
-                  {c}
+                  <span>{c.label}</span>
+                  <span className="cat-chip-count">{c.count.toLocaleString("en-IN")}</span>
                 </button>
               ))}
             </div>
@@ -332,7 +355,7 @@ export default function KioskView({
           ) : products.length === 0 ? (
             <div className="panel-card center-empty">
               <p className="muted-sm">No grocery products match your search or category filter.</p>
-              <button type="button" className="catalog-btn" onClick={() => { setSearch(""); setCategory(""); setPage(1); }}>
+              <button type="button" className="catalog-btn" onClick={() => { setSearch(""); setStoreCategory("all"); setPage(1); }}>
                 Reset Filters
               </button>
             </div>

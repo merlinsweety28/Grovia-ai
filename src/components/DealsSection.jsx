@@ -1,11 +1,41 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import ProductImage from "./ProductImage.jsx";
-import { IconCart, IconCheck, IconClose, IconSearch, IconSparkle, IconStar, IconTag } from "./Icons.jsx";
+import { IconCart, IconCheck, IconClock, IconClose, IconSearch, IconSparkle, IconStar, IconTag } from "./Icons.jsx";
+
+const DEAL_SECTIONS = [
+  { key: "all", label: "All Active Deals", desc: "Every live promotional offer selected by the administrator." },
+  { key: "hot_deal", label: "Today's Hot Deals", desc: "Top hand-picked savings active today." },
+  { key: "flash_sale", label: "Flash Sales", desc: "Fast-moving price drops expiring soon." },
+  { key: "bestseller", label: "Bestselling Deals", desc: "Most popular discounted essentials." },
+  { key: "limited_time", label: "Limited-Time Offers", desc: "Short-window special pricing on select items." },
+];
+
+const DEAL_TYPE_LABEL = {
+  hot_deal: "Today's Hot Deal",
+  flash_sale: "Flash Sale",
+  bestseller: "Bestselling Deal",
+  limited_time: "Limited-Time Offer",
+};
+
+function formatExpiryInfo(expiryDate) {
+  if (!expiryDate) return "Limited time";
+  const exp = new Date(expiryDate);
+  if (Number.isNaN(exp.getTime())) return "Limited time";
+  const diffMs = exp.getTime() - Date.now();
+  if (diffMs <= 0) return "Expired";
+  const hours = Math.floor(diffMs / (1000 * 60 * 60));
+  const days = Math.floor(hours / 24);
+  if (days >= 2) return `Ends ${formatDate(expiryDate)} (${days}d left)`;
+  if (days === 1) return `Ends tomorrow (${hours}h left)`;
+  const mins = Math.max(1, Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60)));
+  return hours > 0 ? `Ends in ${hours}h ${mins}m` : `Ends in ${mins}m`;
+}
 
 export default function DealsSection({ user, onOpenAuth, embedded = false, onOpenProductDetail, onAddedToCart, refreshKey = 0 }) {
   const [deals, setDeals] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [activeDealType, setActiveDealType] = useState("all");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
@@ -32,6 +62,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         limit: String(pageLimit),
         sort,
       });
+      if (activeDealType !== "all") params.set("dealType", activeDealType);
       if (search.trim()) params.set("search", search.trim());
       if (category) params.set("category", category);
       if (maxPrice !== "" && Number(maxPrice) >= 0) params.set("maxPrice", maxPrice);
@@ -43,7 +74,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
     } finally {
       setLoading(false);
     }
-  }, [page, search, category, maxPrice, sort]);
+  }, [page, activeDealType, search, category, maxPrice, sort]);
 
   useEffect(() => {
     apiRequest("/api/categories").then((d) => setCategories(d.categories || [])).catch(() => {});
@@ -108,24 +139,40 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
     }
   };
 
+  const currentSection = DEAL_SECTIONS.find((s) => s.key === activeDealType) || DEAL_SECTIONS[0];
+
   return (
     <div className={embedded ? "deals-embedded" : "catalog-wrap page-enter"}>
       {!embedded && (
         <div className="catalog-header">
           <div>
             <span className="eyebrow">
-              <IconSparkle size={12} className="spark" /> GROVIA OFFERS <i /> LIVE DEALS &amp; DISCOUNTS
+              <IconSparkle size={12} className="spark" /> GROVIA OFFERS <i /> ADMIN-CURATED PROMOTIONS
             </span>
-            <h2>Deals &amp; Discounts</h2>
-            <p className="section-subtitle">
-              Real-time price drops pulled directly from your Neon PostgreSQL catalog.
-            </p>
+            <h2>{currentSection.label}</h2>
+            <p className="section-subtitle">{currentSection.desc}</p>
           </div>
           <span className="discount-count-pill">
             <IconTag size={14} /> {total.toLocaleString("en-IN")} {total === 1 ? "active deal" : "active deals"}
           </span>
         </div>
       )}
+
+      {/* Horizontal deal section tabs */}
+      <div className="category-chips category-chips-scroll" role="tablist" aria-label="Deal sections">
+        {DEAL_SECTIONS.map((sec) => (
+          <button
+            key={sec.key}
+            type="button"
+            role="tab"
+            aria-selected={activeDealType === sec.key}
+            className={`cat-chip ${activeDealType === sec.key ? "active" : ""}`}
+            onClick={() => { setActiveDealType(sec.key); setPage(1); }}
+          >
+            {sec.label}
+          </button>
+        ))}
+      </div>
 
       {error && <div className="alert-box alert-error">{error}</div>}
       {notice && <div className="alert-box alert-ok">{notice}</div>}
@@ -135,7 +182,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
           <IconSearch size={16} className="search-icon" />
           <input
             className="catalog-input with-icon"
-            placeholder="Search discounted products..."
+            placeholder="Search active deals..."
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           />
@@ -155,15 +202,16 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         />
         <select className="catalog-select" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
           <option value="discount_desc">Biggest Discount</option>
+          <option value="ending_soon">Ending Soonest</option>
           <option value="price_asc">Price: Low to High</option>
           <option value="price_desc">Price: High to Low</option>
-          <option value="newest">Recently Updated</option>
+          <option value="newest">Newest Deals</option>
         </select>
       </div>
 
       {loading ? (
         <div className="catalog-grid">
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="product-card skeleton-card" aria-hidden="true">
               <div className="skeleton-media" />
               <div className="skeleton-line w-40" />
@@ -174,12 +222,16 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         </div>
       ) : deals.length === 0 ? (
         <div className="panel-card center-empty">
-          <p className="muted-sm">No discounted products match your current filter right now.</p>
-          {(search || category || maxPrice !== "") && (
+          <IconTag size={32} className="empty-svg" />
+          <h3>No active deals in {currentSection.label}</h3>
+          <p className="muted-sm">
+            Only products explicitly promoted by an administrator with an active, non-expired date window appear here. Normal products always display their original prices.
+          </p>
+          {(search || category || maxPrice !== "" || activeDealType !== "all") && (
             <button
               type="button"
               className="catalog-btn"
-              onClick={() => { setSearch(""); setCategory(""); setMaxPrice(""); setPage(1); }}
+              onClick={() => { setSearch(""); setCategory(""); setMaxPrice(""); setActiveDealType("all"); setPage(1); }}
             >
               Reset filters
             </button>
@@ -209,12 +261,16 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
 
                 <div className="product-card-body">
                   <div className="product-top">
-                    <span className="product-category">{p.category}</span>
+                    <span className="product-category">{DEAL_TYPE_LABEL[p.deal_type] || p.category}</span>
                     {p.rating && <span className="rating-pill"><IconStar size={12} /> {p.rating}</span>}
                   </div>
                   <h3 className="product-title" onClick={() => openDetail(p.id)}>{p.name}</h3>
                   <div className="product-brand">
-                    {p.brand || "Grovia Select"} · {p.unit || "piece"}
+                    {p.category} · {p.brand || "Grovia Select"}
+                  </div>
+                  <div className="deal-expiry-row">
+                    <IconClock size={12} />
+                    <span>{formatExpiryInfo(p.deal_expiry_date)}</span>
                   </div>
 
                   <footer className="product-footer">
@@ -271,6 +327,12 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
                     <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label="Close"><IconClose size={16} /></button>
                   </div>
                   <p className="muted-sm detail-desc">{detail.product.description || "Limited-time discounted grocery item."}</p>
+                  {detail.product.deal_expiry_date && (
+                    <div className="deal-expiry-row">
+                      <IconClock size={13} />
+                      <span>{formatExpiryInfo(detail.product.deal_expiry_date)}</span>
+                    </div>
+                  )}
                   <div className="detail-price-row">
                     <div>
                       <strong className="product-price lg">{formatPrice(dp.sellingPrice)}</strong>

@@ -1,46 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiRequest, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
+import { apiRequest, formatDiscountLabel, formatPrice } from "../lib/api.js";
 import ProductImage from "./ProductImage.jsx";
 import { IconCart, IconCheck, IconLayers, IconSparkle } from "./Icons.jsx";
-
-const COMBO_BLUEPRINTS = [
-  {
-    id: "fresh-harvest",
-    title: "Fresh Harvest Basket",
-    subtitle: "Crisp seasonal fruits & daily farm vegetables paired for healthy meals.",
-    tag: "BESTSELLER",
-    accent: "emerald",
-    categories: ["Fruits", "Vegetables"],
-    perCategory: 2,
-  },
-  {
-    id: "breakfast-boost",
-    title: "Smart Breakfast Pack",
-    subtitle: "Dairy essentials, hearty grains, and energizing morning beverages.",
-    tag: "MORNING FUEL",
-    accent: "cyan",
-    categories: ["Dairy", "Grains", "Beverages"],
-    perCategory: 1,
-  },
-  {
-    id: "snack-sip",
-    title: "Evening Snack & Sip Box",
-    subtitle: "Crunchy snacks paired with refreshing beverages for movie nights or guests.",
-    tag: "POPULAR",
-    accent: "teal",
-    categories: ["Snacks", "Beverages"],
-    perCategory: 2,
-  },
-  {
-    id: "pantry-home",
-    title: "Home & Pantry Essentials",
-    subtitle: "Restock everyday grains and reliable household staples in one tap.",
-    tag: "VALUE PACK",
-    accent: "emerald",
-    categories: ["Grains", "Household"],
-    perCategory: 2,
-  },
-];
 
 export default function CombosView({ user, onOpenAuth, onCartChange, onCartAdded, refreshKey = 0 }) {
   const [combos, setCombos] = useState([]);
@@ -53,60 +14,10 @@ export default function CombosView({ user, onOpenAuth, onCartChange, onCartAdded
     setLoading(true);
     setError("");
     try {
-      const catNames = [...new Set(COMBO_BLUEPRINTS.flatMap((c) => c.categories))];
-      const results = await Promise.all(
-        catNames.map(async (cat) => {
-          const params = new URLSearchParams({
-            category: cat,
-            availability: "in_stock",
-            sort: "discount_desc",
-            limit: "6",
-            page: "1",
-          });
-          const data = await apiRequest(`/api/products?${params.toString()}`);
-          return [cat, data.products || []];
-        })
-      );
-      const byCategory = Object.fromEntries(results);
-
-      const built = COMBO_BLUEPRINTS.map((bp, bpIdx) => {
-        const picked = [];
-        const usedIds = new Set();
-        for (const cat of bp.categories) {
-          const pool = byCategory[cat] || [];
-          let added = 0;
-          // Rotate slightly per combo so bundles showcase varied products
-          for (let i = 0; i < pool.length && added < bp.perCategory; i++) {
-            const candidate = pool[(i + bpIdx) % pool.length];
-            if (!candidate || usedIds.has(candidate.id)) continue;
-            usedIds.add(candidate.id);
-            picked.push(candidate);
-            added++;
-          }
-        }
-        const totalSelling = picked.reduce((acc, p) => acc + getProductPricing(p).sellingPrice, 0);
-        const totalOriginal = picked.reduce((acc, p) => {
-          const pr = getProductPricing(p);
-          return acc + (pr.hasDiscount ? pr.originalPrice : pr.sellingPrice);
-        }, 0);
-        const savings = Math.max(0, totalOriginal - totalSelling);
-        const avgDiscount = totalOriginal > 0 && savings > 0
-          ? Math.round((savings / totalOriginal) * 100)
-          : 0;
-
-        return {
-          ...bp,
-          items: picked,
-          totalSelling: Number(totalSelling.toFixed(2)),
-          totalOriginal: Number(totalOriginal.toFixed(2)),
-          savings: Number(savings.toFixed(2)),
-          discountPct: avgDiscount,
-        };
-      }).filter((c) => c.items.length > 0);
-
-      setCombos(built);
+      const data = await apiRequest("/api/combos");
+      setCombos(data.combos || []);
     } catch (err) {
-      setError(err.message || "Unable to load live combo bundles.");
+      setError(err.message || "Unable to load smart cooking combos.");
     } finally {
       setLoading(false);
     }
@@ -121,23 +32,22 @@ export default function CombosView({ user, onOpenAuth, onCartChange, onCartAdded
       onOpenAuth("customer-login");
       return;
     }
+    if (!combo.is_available) {
+      setError(`${combo.name} is currently unavailable.`);
+      return;
+    }
     setAddingId(combo.id);
     setError("");
     try {
-      let lastCart = null;
-      for (const item of combo.items) {
-        if (Number(item.stock || 0) <= 0) continue;
-        lastCart = await apiRequest("/api/cart", {
-          method: "POST",
-          body: JSON.stringify({ product_id: item.id, quantity: 1 }),
-        });
-      }
-      if (lastCart && onCartChange) {
-        onCartChange(lastCart);
+      const data = await apiRequest(`/api/combos/${combo.id}/add-to-cart`, {
+        method: "POST",
+      });
+      if (onCartChange) {
+        onCartChange(data);
       }
       setAddedId(combo.id);
       if (onCartAdded) {
-        onCartAdded(`Added ${combo.title} (${combo.items.length} items) to cart`);
+        onCartAdded(`Added ${combo.name} (${combo.items.length} ingredients) to cart`);
       }
       setTimeout(() => setAddedId((prev) => (prev === combo.id ? null : prev)), 2200);
     } catch (err) {
@@ -152,15 +62,15 @@ export default function CombosView({ user, onOpenAuth, onCartChange, onCartAdded
       <div className="catalog-header">
         <div>
           <span className="eyebrow">
-            <IconSparkle size={12} className="spark" /> GROVIA COMBOS <i /> CURATED LIVE BUNDLES
+            <IconSparkle size={12} className="spark" /> SMART COOKING COMBOS <i /> ONE-CLICK INGREDIENTS
           </span>
-          <h2>Smart Grocery Combos</h2>
+          <h2>Cooking Combos</h2>
           <p className="section-subtitle">
-            Intelligently paired bundles built directly from in-stock products in your Neon PostgreSQL catalog.
+            Complete dish bundles built from real Neon PostgreSQL products with live inventory checks and combo savings.
           </p>
         </div>
         <span className="discount-count-pill">
-          <IconLayers size={14} /> {combos.length} live bundles
+          <IconLayers size={14} /> {combos.length} {combos.length === 1 ? "combo" : "combos"}
         </span>
       </div>
 
@@ -179,70 +89,77 @@ export default function CombosView({ user, onOpenAuth, onCartChange, onCartAdded
         </div>
       ) : combos.length === 0 ? (
         <div className="panel-card center-empty">
-          <p className="muted-sm">No combo bundles are available right now.</p>
+          <IconLayers size={34} className="empty-svg" />
+          <h3>No cooking combos available right now</h3>
+          <p className="muted-sm">Check back soon for curated meal bundles.</p>
         </div>
       ) : (
         <div className="combo-grid">
           {combos.map((combo) => (
-            <article key={combo.id} className={`combo-card combo-accent-${combo.accent}`}>
-              <div className="combo-collage">
-                {combo.items.slice(0, 4).map((item) => (
-                  <div key={item.id} className="combo-collage-tile">
-                    <ProductImage product={item} alt={item.name} />
-                  </div>
-                ))}
-                <span className="combo-tag">{combo.tag}</span>
-                {combo.discountPct > 0 && (
+            <article key={combo.id} className="combo-card">
+              <div className="combo-hero-photo">
+                <img src={combo.image_url} alt={combo.name} loading="lazy" />
+                <span className="combo-tag">
+                  {combo.is_available ? `${combo.items.length} INGREDIENTS` : "UNAVAILABLE"}
+                </span>
+                {combo.discount_percentage > 0 && (
                   <span className="discount-badge combo-discount-pill">
-                    {formatDiscountLabel(combo.discountPct)}
+                    {formatDiscountLabel(combo.discount_percentage)}
                   </span>
                 )}
               </div>
 
               <div className="combo-body">
-                <h3>{combo.title}</h3>
-                <p className="combo-desc">{combo.subtitle}</p>
+                <h3>{combo.name}</h3>
+                <p className="combo-desc">{combo.description}</p>
+
+                {!combo.is_available && combo.unavailable_items?.length > 0 && (
+                  <div className="alert-box alert-error" style={{ margin: 0 }}>
+                    Out of stock: {combo.unavailable_items.join(", ")}
+                  </div>
+                )}
 
                 <ul className="combo-item-list">
-                  {combo.items.map((item) => {
-                    const pr = getProductPricing(item);
-                    return (
-                      <li key={item.id} className="combo-item-row">
-                        <div className="combo-item-thumb">
-                          <ProductImage product={item} alt={item.name} />
-                        </div>
-                        <div className="combo-item-meta">
-                          <span className="combo-item-name">{item.name}</span>
-                          <small>{item.category} · {item.stock} in stock</small>
-                        </div>
-                        <span className="combo-item-price">{formatPrice(pr.sellingPrice)}</span>
-                      </li>
-                    );
-                  })}
+                  {combo.items.map((item) => (
+                    <li key={item.product_id} className="combo-item-row">
+                      <div className="combo-item-thumb">
+                        <ProductImage product={item} alt={item.name} />
+                      </div>
+                      <div className="combo-item-meta">
+                        <span className="combo-item-name">{item.name}</span>
+                        <small>
+                          {item.quantity} × {item.unit_label} · {item.is_available ? `${item.stock} in stock` : "Out of stock"}
+                        </small>
+                      </div>
+                      <span className="combo-item-price">{formatPrice(item.line_total)}</span>
+                    </li>
+                  ))}
                 </ul>
 
                 <footer className="combo-footer">
                   <div className="combo-price-block">
                     <div className="price-inline">
-                      <strong className="product-price">{formatPrice(combo.totalSelling)}</strong>
+                      <strong className="product-price">{formatPrice(combo.combo_total)}</strong>
                       {combo.savings > 0 && (
-                        <s className="strike-price">{formatPrice(combo.totalOriginal)}</s>
+                        <s className="strike-price">{formatPrice(combo.original_total)}</s>
                       )}
                     </div>
                     <span className="combo-savings-note">
                       {combo.savings > 0
-                        ? `You save ${formatPrice(combo.savings)} on this bundle`
-                        : `${combo.items.length} fresh items included`}
+                        ? `Save ${formatPrice(combo.savings)} on this combo`
+                        : `${combo.items.length} real items included`}
                     </span>
                   </div>
                   <button
                     type="button"
                     className={`btn-primary combo-cta ${addedId === combo.id ? "is-added" : ""}`}
-                    disabled={addingId === combo.id}
+                    disabled={!combo.is_available || addingId === combo.id}
                     onClick={() => addComboToCart(combo)}
                   >
                     {addedId === combo.id ? (
                       <><IconCheck size={16} /> Added!</>
+                    ) : !combo.is_available ? (
+                      "Out of Stock"
                     ) : addingId === combo.id ? (
                       "Adding…"
                     ) : (

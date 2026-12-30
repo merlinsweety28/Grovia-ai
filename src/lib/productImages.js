@@ -23,19 +23,27 @@ const KEYWORD_IMAGES = [
   { match: ["spinach", "leafy", "greens"], url: u("1576045057995-568f588f82fb") },
   { match: ["cucumber"], url: u("1449300079323-02e209d9d3a6") },
 
-  // Dairy
+  // Dairy & Eggs
   { match: ["milk"], url: u("1563636619-e9143da7973b") },
+  { match: ["egg"], url: u("1506976785307-8732e854ad03") },
   { match: ["butter"], url: u("1589985270826-4b7bb135bc9d") },
   { match: ["cheese", "paneer"], url: u("1486297678162-eb2a19b0a32d") },
   { match: ["curd", "yogurt", "cream"], url: u("1488477181946-6428a0291777") },
 
-  // Grains & Staples
+  // Bakery, Grains & Staples
+  { match: ["pasta", "penne", "spaghetti"], url: u("1621996346565-e3dbc646d9a9") },
+  { match: ["sauce"], url: u("1572441713132-c542fc4fe282") },
+  { match: ["batter", "idli", "dosa"], url: u("1630383249896-424e482df921") },
+  { match: ["mint", "coriander", "herb", "oregano"], url: u("1576045057995-568f588f82fb") },
+  { match: ["ginger", "garlic"], url: u("1615485500704-8e990f9900f7") },
+  { match: ["bread", "bun", "bakery"], url: u("1509440159596-0249088772ff") },
   { match: ["rice"], url: u("1586201375761-83865001e31c") },
   { match: ["wheat", "flour", "atta"], url: u("1509440159596-0249088772ff") },
-  { match: ["oat"], url: u("1517673132405-a56a62b18caf") },
-  { match: ["barley", "millet", "quinoa"], url: u("1586201375761-83865001e31c") },
+  { match: ["oat", "cereal"], url: u("1517673132405-a56a62b18caf") },
+  { match: ["barley", "millet", "quinoa", "dal", "lentil", "pulse"], url: u("1586201375761-83865001e31c") },
   { match: ["corn"], url: u("1551754655-cd27e38d2076") },
   { match: ["oil"], url: u("1474979266404-7eaacbcd87c5") },
+  { match: ["spice", "masala", "turmeric", "pepper", "cumin", "coriander", "chilli", "flake"], url: u("1596040033229-a9821ebd058d") },
 
   // Beverages
   { match: ["green tea"], url: u("1556881286-fc6915169721") },

@@ -1,17 +1,23 @@
 import express from "express";
 import pool from "../db.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { ACTIVE_DEAL_JOIN } from "./dealRoutes.js";
 
 const router = express.Router();
 
-async function getCartSummary(userId) {
+export async function getCartSummary(userId) {
     const res = await pool.query(
         `SELECT c.product_id, c.quantity, c.added_at,
-                p.name, p.category, p.price, p.original_price, COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, p.brand,
-                m.discounted_price, COALESCE(m.unit, 'piece') AS unit, m.image_url,
+                p.name, p.category,
+                COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
+                CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
+                COALESCE(ad.deal_discount_percentage, 0) AS discount_percentage,
+                p.stock, p.brand,
+                COALESCE(m.unit, 'piece') AS unit, m.image_url,
                 COALESCE(m.is_available, TRUE) AS is_available
          FROM cart_items c
          JOIN products p ON p.id = c.product_id
+         ${ACTIVE_DEAL_JOIN}
          LEFT JOIN product_meta m ON m.product_id = p.id
          WHERE c.user_id = $1
          ORDER BY c.added_at DESC`,
@@ -22,15 +28,11 @@ async function getCartSummary(userId) {
     let discountTotal = 0;
 
     const items = res.rows.map((row) => {
-        const sellingPrice = Number(row.price);
-        const origPrice = row.original_price !== null ? Number(row.original_price) : null;
-        const legacyDiscount = row.discounted_price !== null ? Number(row.discounted_price) : null;
-        const effective = legacyDiscount !== null && legacyDiscount < sellingPrice ? legacyDiscount : sellingPrice;
-        const listPrice = origPrice !== null && origPrice > effective ? origPrice : sellingPrice;
+        const effective = Number(row.effective_price);
+        const origPrice = row.deal_original_price !== null ? Number(row.deal_original_price) : null;
+        const listPrice = origPrice !== null && origPrice > effective ? origPrice : effective;
         const discountPct = listPrice > effective && listPrice > 0
-            ? Number((row.discount_percentage && Number(row.discount_percentage) > 0)
-                ? row.discount_percentage
-                : (((listPrice - effective) / listPrice) * 100).toFixed(2))
+            ? Number(row.discount_percentage || (((listPrice - effective) / listPrice) * 100).toFixed(2))
             : 0;
         const qty = Number(row.quantity);
         const lineSubtotal = listPrice * qty;
@@ -48,7 +50,7 @@ async function getCartSummary(userId) {
             price: effective,
             original_price: listPrice > effective ? listPrice : null,
             discount_percentage: discountPct,
-            discounted_price: legacyDiscount,
+            discounted_price: listPrice > effective ? effective : null,
             effective_price: effective,
             stock: Number(row.stock || 0),
             is_available: row.is_available,
@@ -187,10 +189,14 @@ router.post("/orders", requireAuth, async (req, res) => {
         await client.query("BEGIN");
 
         const cartRes = await client.query(
-            `SELECT c.product_id, c.quantity, p.name, p.price, p.original_price, COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock,
-                    m.discounted_price, COALESCE(m.is_available, TRUE) AS is_available
+            `SELECT c.product_id, c.quantity, p.name,
+                    COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
+                    CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
+                    p.stock,
+                    COALESCE(m.is_available, TRUE) AS is_available
              FROM cart_items c
              JOIN products p ON p.id = c.product_id
+             ${ACTIVE_DEAL_JOIN}
              LEFT JOIN product_meta m ON m.product_id = p.id
              WHERE c.user_id = $1
              FOR UPDATE OF p`,
@@ -220,11 +226,9 @@ router.post("/orders", requireAuth, async (req, res) => {
                     message: `Insufficient stock for ${row.name}. Available: ${stock}`,
                 });
             }
-            const sellingPrice = Number(row.price);
-            const origPrice = row.original_price !== null ? Number(row.original_price) : null;
-            const legacyDiscount = row.discounted_price !== null ? Number(row.discounted_price) : null;
-            const effective = legacyDiscount !== null && legacyDiscount < sellingPrice ? legacyDiscount : sellingPrice;
-            const listPrice = origPrice !== null && origPrice > effective ? origPrice : sellingPrice;
+            const effective = Number(row.effective_price);
+            const origPrice = row.deal_original_price !== null ? Number(row.deal_original_price) : null;
+            const listPrice = origPrice !== null && origPrice > effective ? origPrice : effective;
             const lineSubtotal = listPrice * qty;
             const lineTotal = effective * qty;
             subtotal += lineSubtotal;
