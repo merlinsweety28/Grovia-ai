@@ -13,6 +13,7 @@ import KioskView from "./components/KioskView.jsx";
 import DealsSection from "./components/DealsSection.jsx";
 import CombosView from "./components/CombosView.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
+import DemoPayPage from "./components/DemoPayPage.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
 import {
   IconArrowUpRight,
@@ -95,6 +96,13 @@ function BrandMark() {
 }
 
 function App() {
+  const [demoPayToken] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("demoPay") || "";
+    } catch {
+      return "";
+    }
+  });
   const [user, setUser] = useState(null);
   const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -540,6 +548,11 @@ function App() {
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
   const pageMeta = PAGE_LABELS[active] || { title: active, sub: "Grovia Workspace" };
   const cartCount = Number(cart?.item_count || 0);
+
+  // Dedicated mobile-friendly demo payment confirmation page (opened by scanning QR code)
+  if (demoPayToken) {
+    return <DemoPayPage token={demoPayToken} />;
+  }
 
   const renderMainContent = () => {
     if (active === "Products" || active === "Shopping Cart" || active === "Orders") {

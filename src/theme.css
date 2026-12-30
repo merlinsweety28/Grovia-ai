@@ -2902,3 +2902,139 @@
     max-width: 100%;
   }
 }
+
+/* ================================================================
+   DEMO PAYMENT METHOD SELECTOR & MOBILE CONFIRMATION PAGE
+   ================================================================ */
+.pay-method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pay-method-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.pay-method-card strong {
+  font-size: 13px;
+}
+
+.pay-method-card small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pay-method-card:hover {
+  border-color: var(--line-strong);
+}
+
+.pay-method-card.selected {
+  border-color: var(--accent);
+  background: rgba(16, 185, 129, 0.14);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+.qr-instruction {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  max-width: 310px;
+  line-height: 1.45;
+}
+
+.demo-result-anim {
+  animation: pageReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.demo-pay-shell {
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 20% 10%, rgba(16, 185, 129, 0.25), transparent 45%), #030806;
+  color: #ecfdf5;
+}
+
+.demo-pay-card {
+  width: min(100%, 420px);
+  padding: 24px;
+  border-radius: 22px;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: rgba(7, 22, 16, 0.92);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.demo-pay-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.demo-pay-brand b {
+  display: block;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  color: #34d399;
+}
+
+.demo-pay-brand small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: #6f9484;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.demo-pay-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.demo-pay-summary {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(52, 211, 153, 0.2);
+  background: rgba(10, 30, 22, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-confirm-btn {
+  height: 48px !important;
+  font-size: 14.5px !important;
+}

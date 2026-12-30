@@ -11,6 +11,10 @@ npm run dev
 
 The frontend proxies `/api` requests to `http://localhost:5000` in development. Set `API_PROXY_TARGET` if your backend runs on a different local address. For a separately hosted backend, set `VITE_API_URL` to its base URL when building the frontend.
 
+## Demo checkout deployment
+
+The checkout uses simulated UPI QR confirmation and cash demo orders. It does not use a payment gateway or payment credentials. Set `PUBLIC_APP_URL` on the backend to the deployed frontend origin so phone-scanned QR codes open Grovia. Set `ALLOWED_ORIGINS` to the same frontend origin. Run `npm run migrate` once after checking the target database; the additive SQL migrations create order, payment, and invoice structures without deleting product records.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

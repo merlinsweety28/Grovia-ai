@@ -3,43 +3,16 @@ import { apiRequest, formatPrice } from "../lib/api.js";
 import ProductImage from "./ProductImage.jsx";
 import { IconCheck, IconClose, IconTrash } from "./Icons.jsx";
 
-// Deterministic visual QR matrix for TEST MODE preview (clearly labelled; never a fake gateway charge)
-function TestModeQrSvg({ seed }) {
-  const size = 21;
-  const cells = [];
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const isFinder = (r, c) =>
-    (r < 7 && c < 7) || (r < 7 && c >= size - 7) || (r >= size - 7 && c < 7);
-  const finderBit = (r, c) => {
-    const lr = r >= size - 7 ? r - (size - 7) : r;
-    const lc = c >= size - 7 ? c - (size - 7) : c;
-    if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
-    if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
-    return false;
-  };
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      let dark = false;
-      if (isFinder(r, c)) {
-        dark = finderBit(r, c);
-      } else {
-        const bit = ((h ^ (r * 31 + c * 17)) >>> ((r + c) % 16)) & 1;
-        dark = bit === 1;
-      }
-      if (dark) cells.push(<rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#03150e" />);
-    }
-  }
-  return (
-    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} width="190" height="190" className="qr-svg" role="img" aria-label="TEST MODE UPI QR code">
-      <rect x="-1" y="-1" width={size + 2} height={size + 2} fill="#ffffff" rx="1.2" />
-      {cells}
-    </svg>
-  );
+function createIdempotencyKey() {
+  return `grovia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
+
+const SCAN_STATUS_LABEL = {
+  waiting_for_scan: "Waiting for Scan",
+  waiting_for_confirmation: "Waiting for Confirmation",
+  confirmed: "Demo Payment Successful",
+  failed: "Demo Payment Failed",
+};
 
 export default function CheckoutPanel({
   user,
@@ -56,19 +29,65 @@ export default function CheckoutPanel({
   const [customerEmail, setCustomerEmail] = useState(user?.email || "");
   const [address, setAddress] = useState(user?.address || "");
   const [notes, setNotes] = useState("");
-  const [gatewayConfig, setGatewayConfig] = useState({ mode: "test_mode", razorpayConfigured: false });
+  const [paymentMethod, setPaymentMethod] = useState("demo_upi_qr"); // demo_upi_qr | demo_cash
   const [busy, setBusy] = useState(false);
-  const [verifying, setVerifying] = useState(false);
-  const [activePayment, setActivePayment] = useState(null); // { mode, order, payment, status, invoice }
-  const idempotencyKeyRef = useRef(`grovia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+  const [simulating, setSimulating] = useState(false);
+  const [activePayment, setActivePayment] = useState(null);
+  const idempotencyKeyRef = useRef("");
 
   useEffect(() => {
-    apiRequest("/api/payments/config")
-      .then((cfg) => setGatewayConfig(cfg))
-      .catch(() => {});
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = createIdempotencyKey();
+    }
   }, []);
 
-  const handleProceedToPay = async (e) => {
+  // Poll payment status every 2 seconds while QR modal is open and pending
+  useEffect(() => {
+    if (!activePayment?.order?.id || activePayment.status !== "pending") return;
+    const orderId = activePayment.order.id;
+
+    const timer = setInterval(async () => {
+      try {
+        const data = await apiRequest(`/api/payments/${orderId}/status`);
+        const pay = data.payment;
+        if (!pay) return;
+
+        if (pay.status === "successful") {
+          idempotencyKeyRef.current = createIdempotencyKey();
+          setActivePayment((prev) => ({
+            ...prev,
+            status: "successful",
+            scanStatus: "confirmed",
+            order: data.order || prev.order,
+            payment: pay,
+            invoice: data.invoice || null,
+          }));
+          await onPaymentComplete?.(data);
+        } else if (pay.status === "failed") {
+          setActivePayment((prev) => ({
+            ...prev,
+            status: "failed",
+            scanStatus: "failed",
+            payment: pay,
+            invoice: null,
+          }));
+          onError?.("Demo Payment Failed. Your cart remains unchanged.");
+        } else if (pay.scan_status && pay.scan_status !== activePayment.scanStatus) {
+          setActivePayment((prev) => ({
+            ...prev,
+            scanStatus: pay.scan_status,
+            payment: pay,
+          }));
+        }
+      } catch {
+        /* ignore transient poll error */
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [activePayment?.order?.id, activePayment?.status, activePayment?.scanStatus, onPaymentComplete, onError]);
+
+  const handlePlaceOrder = async (e) => {
     e.preventDefault();
     if (!customerName.trim()) {
       onError?.("Please enter customer name.");
@@ -94,67 +113,71 @@ export default function CheckoutPanel({
           customer_email: customerEmail.trim(),
           shipping_address: address.trim(),
           notes: notes.trim(),
-          idempotency_key: idempotencyKeyRef.current,
+          payment_method: paymentMethod,
+          idempotency_key: idempotencyKeyRef.current || createIdempotencyKey(),
         }),
       });
-      setActivePayment({
-        mode: data.mode,
-        order: data.order,
-        payment: data.payment,
-        status: data.payment?.status || "pending",
-        invoice: data.invoice || null,
-      });
+
+      if (paymentMethod === "demo_cash") {
+        idempotencyKeyRef.current = createIdempotencyKey();
+        setActivePayment({
+          method: "demo_cash",
+          status: "successful",
+          scanStatus: "confirmed",
+          order: data.order,
+          payment: data.payment,
+          invoice: data.invoice || null,
+        });
+        await onPaymentComplete?.(data);
+      } else {
+        setActivePayment({
+          method: "demo_upi_qr",
+          status: data.payment?.status || "pending",
+          scanStatus: data.payment?.scan_status || "waiting_for_scan",
+          order: data.order,
+          payment: data.payment,
+          confirmUrl: data.confirmUrl || data.payment?.upi_uri || "",
+          invoice: data.invoice || null,
+        });
+      }
     } catch (err) {
-      onError?.(err.message || "Unable to start payment.");
+      onError?.(err.message || "Unable to place demo order.");
     } finally {
       setBusy(false);
     }
   };
 
-  const handleVerifyPayment = async (payload = {}) => {
+  const handleSimulateFailure = async () => {
     if (!activePayment?.order?.id) return;
-    setVerifying(true);
-    onError?.("");
+    setSimulating(true);
     try {
       const data = await apiRequest("/api/payments/verify", {
         method: "POST",
-        body: JSON.stringify({ order_id: activePayment.order.id, ...payload }),
+        body: JSON.stringify({
+          order_id: activePayment.order.id,
+          test_action: "simulate_failure",
+        }),
       });
-
-      if (data.status === "failed") {
-        setActivePayment((prev) => ({
-          ...prev,
-          status: "failed",
-          payment: data.payment,
-          invoice: null,
-        }));
-        onError?.(data.message || "Payment failed. No invoice generated.");
-        return;
-      }
-
-      // Reset idempotency key for next future order
-      idempotencyKeyRef.current = `grovia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
       setActivePayment((prev) => ({
         ...prev,
-        status: "successful",
-        order: data.order || prev.order,
-        payment: data.payment || prev.payment,
-        invoice: data.invoice || null,
+        status: "failed",
+        scanStatus: "failed",
+        payment: data.payment,
+        invoice: null,
       }));
-      await onPaymentComplete?.(data);
+      onError?.(data.message || "Demo Payment Failed. Your cart remains unchanged.");
     } catch (err) {
-      onError?.(err.message || "Payment verification failed.");
+      onError?.(err.message || "Unable to simulate payment failure.");
     } finally {
-      setVerifying(false);
+      setSimulating(false);
     }
   };
 
-  const handleClosePayment = () => {
-    setActivePayment(null);
+  const handleCloseModal = () => {
     if (activePayment?.status === "failed") {
-      idempotencyKeyRef.current = `grovia_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      idempotencyKeyRef.current = createIdempotencyKey();
     }
+    setActivePayment(null);
   };
 
   return (
@@ -204,17 +227,41 @@ export default function CheckoutPanel({
           </ul>
         </div>
 
-        <form onSubmit={handleProceedToPay} className="panel-card form-stack checkout-card">
+        <form onSubmit={handlePlaceOrder} className="panel-card form-stack checkout-card">
           <div className="panel-head-row">
-            <h3>Checkout &amp; UPI Payment</h3>
-            <span className={`stock-badge ${gatewayConfig.mode === "live" ? "stock-in" : "stock-low"}`}>
-              {gatewayConfig.mode === "live" ? "Razorpay Live" : "TEST MODE"}
-            </span>
+            <h3>Demo Checkout</h3>
+            <span className="stock-badge stock-low">DEMO PAYMENT</span>
           </div>
 
           <div className="summary-line"><span>Subtotal</span><span>{formatPrice(cart.subtotal)}</span></div>
           <div className="summary-line"><span>Discounts</span><span className="md-price">−{formatPrice(cart.discount_total)}</span></div>
           <div className="summary-line total"><strong>Final Payable</strong><strong className="md-price">{formatPrice(cart.total)}</strong></div>
+
+          <div className="field">
+            <span>Select Payment Method</span>
+            <div className="pay-method-grid" role="radiogroup" aria-label="Payment method">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={paymentMethod === "demo_upi_qr"}
+                className={`pay-method-card ${paymentMethod === "demo_upi_qr" ? "selected" : ""}`}
+                onClick={() => setPaymentMethod("demo_upi_qr")}
+              >
+                <strong>UPI QR Payment</strong>
+                <small>Scan QR on phone</small>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={paymentMethod === "demo_cash"}
+                className={`pay-method-card ${paymentMethod === "demo_cash" ? "selected" : ""}`}
+                onClick={() => setPaymentMethod("demo_cash")}
+              >
+                <strong>Cash Payment</strong>
+                <small>Not collected (Demo)</small>
+              </button>
+            </div>
+          </div>
 
           <label className="field">
             <span>Customer Name *</span>
@@ -252,87 +299,95 @@ export default function CheckoutPanel({
           </label>
 
           <button type="submit" className="btn-primary full-btn" disabled={busy}>
-            {busy ? "Creating Payment Request..." : `Pay ${formatPrice(cart.total)} via UPI QR`}
+            {busy
+              ? "Processing..."
+              : paymentMethod === "demo_cash"
+              ? `Place Cash Order · ${formatPrice(cart.total)}`
+              : `Place Order & Show QR · ${formatPrice(cart.total)}`}
           </button>
 
-          {gatewayConfig.mode !== "live" && (
-            <small className="muted-sm">
-              <strong>TEST MODE:</strong> Razorpay credentials are not set in backend/.env. Payments use a clearly labelled test simulator and never charge real money.
-            </small>
-          )}
+          <small className="muted-sm">
+            DEMO TRANSACTION – No actual money will be transferred.
+          </small>
         </form>
       </div>
 
       {activePayment && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="UPI QR Payment">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Demo Payment">
           <div className="modal-card payment-qr-modal">
             <div className="modal-head">
               <div>
-                <span className="eyebrow">
-                  {activePayment.mode === "live" ? "RAZORPAY UPI QR" : "TEST MODE · SIMULATED PAYMENT"}
-                </span>
+                <span className="eyebrow">DEMO PAYMENT · NO REAL MONEY</span>
                 <h2>Order #{activePayment.order.id} · {formatPrice(activePayment.order.total)}</h2>
               </div>
-              <button type="button" className="icon-btn" onClick={handleClosePayment} aria-label="Close payment">
+              <button type="button" className="icon-btn" onClick={handleCloseModal} aria-label="Close modal">
                 <IconClose size={16} />
               </button>
             </div>
 
             {activePayment.status === "pending" && (
               <div className="qr-stage">
-                <span className="stock-badge stock-low">Status: Pending Verification</span>
+                <span className={`stock-badge ${activePayment.scanStatus === "waiting_for_confirmation" ? "stock-in" : "stock-low"}`}>
+                  {SCAN_STATUS_LABEL[activePayment.scanStatus] || "Waiting for Scan"}
+                </span>
+
                 <div className="qr-frame">
-                  {activePayment.payment.qr_image_url ? (
-                    <img src={activePayment.payment.qr_image_url} alt="Razorpay UPI QR Code" width="190" height="190" />
-                  ) : (
-                    <TestModeQrSvg seed={activePayment.payment.provider_order_id || String(activePayment.order.id)} />
+                  {activePayment.payment?.qr_image_url && (
+                    <img
+                      src={activePayment.payment.qr_image_url}
+                      alt="Scannable Demo Payment QR Code"
+                      width="200"
+                      height="200"
+                    />
                   )}
                 </div>
-                <p className="muted-sm" style={{ textAlign: "center" }}>
-                  {activePayment.mode === "live"
-                    ? "Scan using any UPI app (GPay, PhonePe, Paytm). Payment is confirmed only after backend gateway verification."
-                    : "TEST MODE: This QR is a simulated preview. No real UPI money is transferred."}
+
+                <p className="qr-instruction">
+                  Scan this QR code using your mobile phone to complete your demo payment.
                 </p>
-                {activePayment.mode === "test_mode" ? (
-                  <div className="btn-row" style={{ justifyContent: "center" }}>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={verifying}
-                      onClick={() => handleVerifyPayment({ test_action: "simulate_success" })}
+                <small className="muted-sm" style={{ textAlign: "center" }}>
+                  No actual money will be transferred. Link expires in 15 minutes.
+                </small>
+
+                <div className="btn-row" style={{ justifyContent: "center" }}>
+                  {activePayment.confirmUrl && (
+                    <a
+                      href={activePayment.confirmUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="catalog-btn"
                     >
-                      {verifying ? "Verifying..." : "Simulate Verified Success"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      disabled={verifying}
-                      onClick={() => handleVerifyPayment({ test_action: "simulate_failure" })}
-                    >
-                      Simulate Failure
-                    </button>
-                  </div>
-                ) : (
+                      Open Confirmation Page ↗
+                    </a>
+                  )}
                   <button
                     type="button"
-                    className="btn-primary"
-                    disabled={verifying}
-                    onClick={() => handleVerifyPayment()}
+                    className="btn-danger"
+                    disabled={simulating}
+                    onClick={handleSimulateFailure}
                   >
-                    {verifying ? "Checking..." : "I Have Paid — Check Status"}
+                    {simulating ? "Updating..." : "Simulate Failed Payment"}
                   </button>
-                )}
+                </div>
               </div>
             )}
 
             {activePayment.status === "successful" && (
-              <div className="qr-stage">
-                <div className="pay-status-circle ok"><IconCheck size={28} /></div>
-                <h3>Payment Successful!</h3>
-                <span className="stock-badge stock-in">Verified · Order Confirmed</span>
+              <div className="qr-stage demo-result-anim">
+                <div className="pay-status-circle ok"><IconCheck size={30} /></div>
+                <h3>
+                  {activePayment.method === "demo_cash"
+                    ? "Order Confirmed!"
+                    : "Demo Payment Successful!"}
+                </h3>
+                <span className="stock-badge stock-in">
+                  {activePayment.method === "demo_cash"
+                    ? "DEMO CASH – NOT COLLECTED"
+                    : "SIMULATED SUCCESS · ORDER CONFIRMED"}
+                </span>
                 <p className="muted-sm" style={{ textAlign: "center" }}>
-                  Txn Ref: <strong>{activePayment.payment.provider_payment_id}</strong><br />
-                  Inventory has been updated and your cart has been cleared.
+                  Ref: <strong>{activePayment.payment?.provider_payment_id}</strong><br />
+                  Inventory updated once &amp; purchased items cleared from cart.
                 </p>
                 <div className="btn-row">
                   {activePayment.invoice && (
@@ -348,7 +403,7 @@ export default function CheckoutPanel({
                       View Invoice ({activePayment.invoice.invoice_number})
                     </button>
                   )}
-                  <button type="button" className="catalog-btn" onClick={handleClosePayment}>
+                  <button type="button" className="catalog-btn" onClick={handleCloseModal}>
                     Done
                   </button>
                 </div>
@@ -356,15 +411,15 @@ export default function CheckoutPanel({
             )}
 
             {activePayment.status === "failed" && (
-              <div className="qr-stage">
-                <div className="pay-status-circle fail"><IconClose size={28} /></div>
-                <h3>Payment Failed</h3>
+              <div className="qr-stage demo-result-anim">
+                <div className="pay-status-circle fail"><IconClose size={30} /></div>
+                <h3>Demo Payment Failed</h3>
                 <span className="stock-badge stock-out">Status: Failed</span>
                 <p className="muted-sm" style={{ textAlign: "center" }}>
-                  No paid invoice was generated and your inventory/cart were not affected.
+                  Your shopping cart remains unchanged. No paid invoice was generated and inventory was not deducted.
                 </p>
-                <button type="button" className="btn-primary" onClick={handleClosePayment}>
-                  Try Again
+                <button type="button" className="btn-primary" onClick={handleCloseModal}>
+                  Retry Checkout
                 </button>
               </div>
             )}

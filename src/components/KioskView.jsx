@@ -491,7 +491,8 @@ export default function KioskView({
         ) : (
           <div className="form-stack">
             {orders.map((o) => {
-              const isPaid = o.payment_status === "paid" || o.pay_status === "successful";
+              const isCash = o.payment_status === "demo_cash" || o.payment_method === "CASH";
+              const isPaid = o.payment_status === "paid" || o.payment_status === "simulated_success" || o.pay_status === "successful";
               const isFailed = o.payment_status === "failed" || o.pay_status === "failed";
               return (
                 <div key={o.id} className="panel-card order-card">
@@ -504,12 +505,12 @@ export default function KioskView({
                       </div>
                     </div>
                     <div className="btn-row-tight">
-                      <span className={`stock-badge ${isPaid ? "stock-in" : isFailed ? "stock-out" : "stock-low"}`}>
-                        {isPaid ? "paid" : isFailed ? "failed" : o.payment_status || "pending"}
+                      <span className={`stock-badge ${isCash ? "stock-low" : isPaid ? "stock-in" : isFailed ? "stock-out" : "stock-low"}`}>
+                        {isCash ? "DEMO CASH – NOT COLLECTED" : isPaid ? "SIMULATED SUCCESS" : isFailed ? "failed" : o.payment_status || "pending"}
                       </span>
                       <span className="stock-badge stock-in">{o.status}</span>
                       <strong className="md-price">{formatPrice(o.total)}</strong>
-                      {isPaid && o.invoice_number && (
+                      {(isPaid || isCash) && o.invoice_number && (
                         <button
                           type="button"
                           className="catalog-btn-sm"

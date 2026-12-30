@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import express from "express";
+import QRCode from "qrcode";
 import pool from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { ACTIVE_DEAL_JOIN } from "./dealRoutes.js";
@@ -7,36 +8,45 @@ import { ACTIVE_DEAL_JOIN } from "./dealRoutes.js";
 const router = express.Router();
 
 const PHONE_REGEX = /^\d{10}$/;
-
-function isRazorpayConfigured() {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-}
-
-function getRazorpayAuthHeader() {
-  const token = Buffer.from(
-    `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`
-  ).toString("base64");
-  return `Basic ${token}`;
-}
-
-function safeTimingEqual(a, b) {
-  const bufA = Buffer.from(String(a || ""), "utf8");
-  const bufB = Buffer.from(String(b || ""), "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
+const DEMO_QR_TTL_MINUTES = 15;
 
 function buildInvoiceNumber(orderId) {
   const year = new Date().getFullYear();
   return `GRV-${year}-${String(orderId).padStart(5, "0")}`;
 }
 
+function resolvePublicAppUrl(req) {
+  const configured = (
+    process.env.PUBLIC_APP_URL ||
+    process.env.FRONTEND_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/$/, "");
+  if (configured) return configured;
+
+  const origin = String(req.headers.origin || "").trim().replace(/\/$/, "");
+  if (origin && /^https?:\/\//i.test(origin)) return origin;
+
+  const proto = req.headers["x-forwarded-proto"] || req.protocol || "http";
+  const host = req.headers["x-forwarded-host"] || req.get("host") || "localhost:5173";
+  return `${proto}://${host}`;
+}
+
 /**
- * Atomically marks a payment as verified/successful, decrements inventory,
- * clears the customer's cart, confirms the order, and generates an invoice.
- * Fully idempotent: duplicate calls safely return the existing invoice.
+ * Atomically finalizes a confirmed demo UPI or Cash order inside one DB transaction:
+ * - Guards against duplicate confirmations (idempotent)
+ * - Deducts inventory exactly once (FOR UPDATE row locks)
+ * - Clears purchased items from the customer's cart
+ * - Creates the invoice row with clear DEMO TRANSACTION labels
  */
-export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawResponse = null }) {
+export async function finalizeDemoOrder({
+  orderId,
+  providerPaymentId,
+  paymentStatusLabel = "SIMULATED SUCCESS",
+  orderPaymentStatus = "simulated_success",
+  rawResponse = null,
+}) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -61,8 +71,13 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
     }
     const payment = payRes.rows[0];
 
-    // Idempotency guard: if already paid, return existing state without double-processing
-    if (payment.status === "successful" || order.payment_status === "paid") {
+    // Idempotency guard: never double-process or double-deduct inventory
+    if (
+      payment.status === "successful" ||
+      order.payment_status === "paid" ||
+      order.payment_status === "simulated_success" ||
+      order.payment_status === "demo_cash"
+    ) {
       const existingInv = await client.query(
         "SELECT * FROM invoices WHERE order_id = $1 LIMIT 1",
         [orderId]
@@ -76,13 +91,28 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
       };
     }
 
-    // Load order items and lock product rows for safe stock decrement
+    if (payment.status === "failed") {
+      await client.query("ROLLBACK");
+      return { error: "This demo payment has failed. Start a new checkout attempt.", status: 409 };
+    }
+    if (payment.demo_token_expires_at && new Date(payment.demo_token_expires_at).getTime() <= Date.now()) {
+      await client.query("ROLLBACK");
+      return { error: "This demo payment link has expired. Start a new checkout attempt.", status: 410 };
+    }
+
     const itemsRes = await client.query(
       "SELECT * FROM order_items WHERE order_id = $1 ORDER BY id ASC",
       [orderId]
     );
 
-    for (const item of itemsRes.rows) {
+    // Lock and validate every product before changing any stock. This prevents
+    // partial deductions when a later line is unavailable.
+    const orderedItems = [...itemsRes.rows].sort((a, b) => Number(a.product_id) - Number(b.product_id));
+    for (const item of orderedItems) {
+      if (!item.product_id) {
+        await client.query("ROLLBACK");
+        return { error: `${item.product_name} is no longer available.`, status: 400 };
+      }
       const prodRes = await client.query(
         "SELECT id, name, stock FROM products WHERE id = $1 FOR UPDATE",
         [item.product_id]
@@ -94,30 +124,41 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
       const stock = Number(prodRes.rows[0].stock || 0);
       if (Number(item.quantity) > stock) {
         await client.query(
-          "UPDATE payments SET status = 'failed', failure_reason = $1, updated_at = NOW() WHERE id = $2",
+          `UPDATE payments
+           SET status = 'failed', scan_status = 'failed', failure_reason = $1, updated_at = NOW()
+           WHERE id = $2`,
           [`Insufficient stock for ${item.product_name}`, payment.id]
         );
         await client.query(
-          "UPDATE orders SET status = 'cancelled', payment_status = 'failed', updated_at = NOW() WHERE id = $1",
+          `UPDATE orders
+           SET status = 'payment_failed', payment_status = 'failed', updated_at = NOW()
+           WHERE id = $1`,
           [orderId]
         );
         await client.query("COMMIT");
         return {
-          error: `Insufficient stock for ${item.product_name}. Available: ${stock}. Payment marked failed.`,
+          error: `Insufficient stock for ${item.product_name}. Available: ${stock}.`,
           status: 409,
         };
       }
+    }
+
+    for (const item of itemsRes.rows) {
       await client.query(
         "UPDATE products SET stock = stock - $1 WHERE id = $2",
         [item.quantity, item.product_id]
       );
     }
 
-    const txnRef = providerPaymentId || payment.provider_payment_id || `TXN-${orderId}-${Date.now()}`;
+    const txnRef =
+      providerPaymentId ||
+      payment.provider_payment_id ||
+      `DEMO_TXN_${orderId}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
     const updatedPayRes = await client.query(
       `UPDATE payments
        SET status = 'successful',
+           scan_status = 'confirmed',
            provider_payment_id = $1,
            failure_reason = NULL,
            verified_at = NOW(),
@@ -132,30 +173,36 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
     const updatedOrderRes = await client.query(
       `UPDATE orders
        SET status = 'confirmed',
-           payment_status = 'paid',
-           transaction_ref = $1,
+           payment_status = $1,
+           transaction_ref = $2,
            updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $3
        RETURNING *`,
-      [txnRef, orderId]
+      [orderPaymentStatus, txnRef, orderId]
     );
     const updatedOrder = updatedOrderRes.rows[0];
 
-    // Clear customer cart only after verified payment
-    await client.query("DELETE FROM cart_items WHERE user_id = $1", [order.user_id]);
+    // Clear ONLY the purchased product IDs from the customer's cart
+    const purchasedIds = itemsRes.rows.map((it) => it.product_id);
+    if (purchasedIds.length > 0) {
+      await client.query(
+        "DELETE FROM cart_items WHERE user_id = $1 AND product_id = ANY($2::int[])",
+        [order.user_id, purchasedIds]
+      );
+    }
 
-    // Generate unique automatic invoice
     const invoiceNumber = buildInvoiceNumber(orderId);
-    const paymentMode = payment.provider === "razorpay" ? "live" : "test_mode";
     const invRes = await client.query(
       `INSERT INTO invoices (
          invoice_number, order_id, payment_id, user_id,
          customer_name, customer_email, customer_phone, shipping_address,
          subtotal, discount_total, total_paid,
-         payment_method, transaction_ref, payment_mode, items, issued_at
+         payment_method, transaction_ref, payment_mode, payment_status_label, items, issued_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15::jsonb, NOW())
-       ON CONFLICT (order_id) DO UPDATE SET transaction_ref = EXCLUDED.transaction_ref
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'demo', $14, $15::jsonb, NOW())
+       ON CONFLICT (order_id) DO UPDATE SET
+         payment_status_label = EXCLUDED.payment_status_label,
+         transaction_ref = EXCLUDED.transaction_ref
        RETURNING *`,
       [
         invoiceNumber,
@@ -171,7 +218,7 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
         order.total,
         updatedPayment.method,
         txnRef,
-        paymentMode,
+        paymentStatusLabel,
         JSON.stringify(itemsRes.rows),
       ]
     );
@@ -191,24 +238,24 @@ export async function finalizeVerifiedPayment({ orderId, providerPaymentId, rawR
   }
 }
 
-// GET /api/payments/config — public gateway configuration (never leaks secrets)
-router.get("/payments/config", (req, res) => {
-  const live = isRazorpayConfigured();
+// GET /api/payments/config — Always ready in DEMO mode (no API keys required!)
+router.get("/payments/config", (_req, res) => {
   return res.json({
     success: true,
-    mode: live ? "live" : "test_mode",
-    razorpayConfigured: live,
-    keyId: live ? process.env.RAZORPAY_KEY_ID : null,
-    testModeAllowed: !live && process.env.NODE_ENV !== "production",
+    mode: "demo",
+    requiresCredentials: false,
+    methods: ["demo_upi_qr", "demo_cash"],
+    note: "DEMO PAYMENT – No real money involved.",
   });
 });
 
-// POST /api/payments/create-order — validates cart server-side and creates pending order + UPI QR request
+// POST /api/payments/create-order — Creates demo UPI QR order or immediate Cash order
 router.post("/payments/create-order", requireAuth, async (req, res) => {
   const shippingAddress = String(req.body?.shipping_address || "").trim();
   const customerName = String(req.body?.customer_name || "").trim();
   const customerPhone = String(req.body?.customer_phone || "").trim();
   const customerEmail = String(req.body?.customer_email || "").trim();
+  const paymentMethod = req.body?.payment_method === "demo_cash" ? "demo_cash" : "demo_upi_qr";
   const notes = req.body?.notes ? String(req.body.notes).trim().slice(0, 500) : null;
   const idempotencyKey = req.body?.idempotency_key
     ? String(req.body.idempotency_key).trim().slice(0, 120)
@@ -224,21 +271,14 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
     return res.status(400).json({ success: false, message: "Customer phone must be exactly 10 digits." });
   }
 
-  const useRazorpay = isRazorpayConfigured();
-  if (!useRazorpay && process.env.NODE_ENV === "production") {
-    return res.status(503).json({
-      success: false,
-      message: "Payment gateway is not configured in production. Contact administrator.",
-    });
-  }
-
   const client = await pool.connect();
   try {
-    // Prevent duplicate transactions with idempotency key
+    // Prevent duplicate orders with idempotency key
     if (idempotencyKey) {
       const dupRes = await client.query(
-        `SELECT p.*, o.subtotal, o.discount_total, o.total, o.status AS order_status, o.payment_status, o.shipping_address,
-                o.customer_name, o.customer_phone, o.customer_email, o.transaction_ref, o.created_at AS order_created_at
+        `SELECT p.*, o.subtotal, o.discount_total, o.total, o.status AS order_status, o.payment_status,
+                o.shipping_address, o.customer_name, o.customer_phone, o.customer_email,
+                o.transaction_ref, o.created_at AS order_created_at
          FROM payments p
          JOIN orders o ON o.id = p.order_id
          WHERE p.idempotency_key = $1 AND p.user_id = $2
@@ -252,7 +292,7 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
         return res.json({
           success: true,
           duplicatePrevented: true,
-          mode: existing.provider === "razorpay" ? "live" : "test_mode",
+          mode: "demo",
           order: {
             id: existing.order_id,
             subtotal: existing.subtotal,
@@ -276,7 +316,7 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
 
     await client.query("BEGIN");
 
-    // Recompute cart prices strictly from Neon PostgreSQL (never trust client totals)
+    // Server-side cart calculation from live Neon PostgreSQL products & deals
     const cartRes = await client.query(
       `SELECT c.product_id, c.quantity, p.name, p.stock,
               COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
@@ -329,8 +369,8 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
     }
 
     const total = Number((subtotal - discountTotal).toFixed(2));
-    const provider = useRazorpay ? "razorpay" : "test_mode";
-    const method = useRazorpay ? "upi_qr" : "test_upi_qr";
+    const isCash = paymentMethod === "demo_cash";
+    const dbMethod = isCash ? "CASH" : "DEMO_UPI_QR";
 
     const orderRes = await client.query(
       `INSERT INTO orders (
@@ -346,7 +386,7 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
         Number(discountTotal.toFixed(2)),
         total,
         shippingAddress,
-        method,
+        dbMethod,
         customerName,
         customerPhone || null,
         customerEmail || null,
@@ -363,121 +403,283 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
       );
     }
 
-    // Create gateway payment request
-    let providerOrderId = null;
-    let providerQrId = null;
-    let qrImageUrl = null;
-    let upiUri = null;
-    let rawResponse = null;
+    const demoToken = isCash ? null : crypto.randomBytes(24).toString("hex");
+    const expiresAt = isCash
+      ? null
+      : new Date(Date.now() + DEMO_QR_TTL_MINUTES * 60 * 1000).toISOString();
 
-    if (useRazorpay) {
-      const paise = Math.round(total * 100);
-      const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
-        method: "POST",
-        headers: {
-          Authorization: getRazorpayAuthHeader(),
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: paise,
-          currency: "INR",
-          receipt: `grovia_order_${order.id}`,
-          notes: { order_id: String(order.id), user_id: String(req.user.id) },
-        }),
-      });
-      const rzpOrder = await rzpRes.json();
-      if (!rzpRes.ok || !rzpOrder.id) {
-        await client.query("ROLLBACK");
-        return res.status(502).json({
-          success: false,
-          message: rzpOrder?.error?.description || "Unable to create Razorpay order.",
-        });
-      }
-      providerOrderId = rzpOrder.id;
-      rawResponse = rzpOrder;
+    const confirmUrl = demoToken
+      ? `${resolvePublicAppUrl(req)}/?demoPay=${demoToken}`
+      : null;
 
-      // Attempt Razorpay UPI QR Code creation (gracefully falls back to Razorpay Checkout if account lacks QR feature)
-      try {
-        const closeBy = Math.floor(Date.now() / 1000) + 15 * 60;
-        const qrRes = await fetch("https://api.razorpay.com/v1/payments/qr_codes", {
-          method: "POST",
-          headers: {
-            Authorization: getRazorpayAuthHeader(),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            type: "upi_qr",
-            name: `Grovia Order #${order.id}`,
-            usage: "single_use",
-            fixed_amount: true,
-            payment_amount: paise,
-            description: `Grovia AI Grocery Order #${order.id}`,
-            close_by: closeBy,
-            notes: { order_id: String(order.id) },
-          }),
-        });
-        const qrData = await qrRes.json();
-        if (qrRes.ok && qrData.id) {
-          providerQrId = qrData.id;
-          qrImageUrl = qrData.image_url || null;
-        }
-      } catch {
-        /* Standard Razorpay checkout remains available */
-      }
-    } else {
-      // Clearly labelled TEST MODE payment request (never treated as a real charge)
-      providerOrderId = `test_ord_${order.id}_${crypto.randomBytes(4).toString("hex")}`;
-      upiUri = `upi://pay?pa=grovia.test@upi&pn=Grovia%20TEST%20MODE&am=${total.toFixed(2)}&cu=INR&tn=TEST_ORDER_${order.id}`;
-      rawResponse = { mode: "test_mode", note: "Simulated request — Razorpay credentials not configured." };
-    }
+    // Generate REAL scannable QR code data URL containing the mobile confirmation link
+    const qrDataUrl = confirmUrl
+      ? await QRCode.toDataURL(confirmUrl, {
+          width: 280,
+          margin: 2,
+          color: { dark: "#03150e", light: "#ffffff" },
+          errorCorrectionLevel: "M",
+        })
+      : null;
 
-    const payRes = await client.query(
+    const providerOrderId = `DEMO_ORD_${order.id}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+
+    await client.query(
       `INSERT INTO payments (
          order_id, user_id, idempotency_key, provider, provider_order_id,
-         provider_qr_id, qr_image_url, upi_uri, amount, currency, method, status, raw_response
+         qr_image_url, upi_uri, amount, currency, method, status,
+         demo_token, demo_token_expires_at, scan_status, raw_response
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'INR', $10, 'pending', $11::jsonb)
-       RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'INR', $9, 'pending', $10, $11, $12, $13::jsonb)`,
       [
         order.id,
         req.user.id,
-        idempotencyKey || `ord_${order.id}_${crypto.randomBytes(4).toString("hex")}`,
-        provider,
+        idempotencyKey || `demo_${order.id}_${crypto.randomBytes(4).toString("hex")}`,
+        isCash ? "demo_cash" : "demo_upi",
         providerOrderId,
-        providerQrId,
-        qrImageUrl,
-        upiUri,
+        qrDataUrl,
+        confirmUrl,
         total,
-        method,
-        JSON.stringify(rawResponse),
+        dbMethod,
+        demoToken,
+        expiresAt,
+        isCash ? "confirmed" : "waiting_for_scan",
+        JSON.stringify({ mode: "demo", confirmUrl }),
       ]
     );
 
     await client.query("COMMIT");
 
+    // Cash payment finalizes immediately with status DEMO CASH – NOT COLLECTED
+    if (isCash) {
+      const cashTxn = `CASH_DEMO_${order.id}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+      const finalized = await finalizeDemoOrder({
+        orderId: order.id,
+        providerPaymentId: cashTxn,
+        paymentStatusLabel: "DEMO CASH – NOT COLLECTED",
+        orderPaymentStatus: "demo_cash",
+        rawResponse: { mode: "demo", method: "CASH", collected: false },
+      });
+      if (finalized.error) {
+        return res.status(finalized.status || 400).json({ success: false, message: finalized.error });
+      }
+      return res.status(201).json({
+        success: true,
+        mode: "demo",
+        ...finalized,
+      });
+    }
+
+    const payRowRes = await pool.query("SELECT * FROM payments WHERE order_id = $1 LIMIT 1", [order.id]);
     return res.status(201).json({
       success: true,
-      mode: useRazorpay ? "live" : "test_mode",
-      keyId: useRazorpay ? process.env.RAZORPAY_KEY_ID : null,
+      mode: "demo",
       order: { ...order, items: prepared },
-      payment: payRes.rows[0],
+      payment: payRowRes.rows[0],
+      confirmUrl,
     });
   } catch (error) {
     await client.query("ROLLBACK");
-    console.error("Create payment order error:", error.message);
-    return res.status(500).json({ success: false, message: "Unable to initiate payment." });
+    console.error("Create demo order error:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to create demo order." });
   } finally {
     client.release();
   }
 });
 
-// POST /api/payments/verify — securely verifies live Razorpay signatures or handles TEST MODE simulation
+// GET /api/payments/demo/:token — Public mobile QR landing lookup (marks Waiting for Confirmation on first scan)
+router.get("/payments/demo/:token", async (req, res) => {
+  const token = String(req.params.token || "").trim();
+  if (!token || token.length < 16) {
+    return res.status(400).json({ success: false, message: "Invalid demo payment link." });
+  }
+  try {
+    const payRes = await pool.query(
+      `SELECT p.*, o.total, o.subtotal, o.discount_total, o.customer_name, o.status AS order_status,
+              o.payment_status AS order_payment_status,
+              (SELECT COUNT(*)::int FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+       FROM payments p
+       JOIN orders o ON o.id = p.order_id
+       WHERE p.demo_token = $1
+       LIMIT 1`,
+      [token]
+    );
+    if (payRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Demo payment link not found." });
+    }
+    const row = payRes.rows[0];
+    const expired = row.demo_token_expires_at && new Date(row.demo_token_expires_at).getTime() <= Date.now();
+
+    // Update desktop status from "Waiting for Scan" -> "Waiting for Confirmation"
+    let scanStatus = row.scan_status;
+    if (!expired && row.status === "pending" && row.scan_status === "waiting_for_scan") {
+      await pool.query(
+        "UPDATE payments SET scan_status = 'waiting_for_confirmation', scanned_at = NOW(), updated_at = NOW() WHERE id = $1",
+        [row.id]
+      );
+      scanStatus = "waiting_for_confirmation";
+    }
+
+    return res.json({
+      success: true,
+      expired,
+      demo: {
+        order_id: row.order_id,
+        order_number: row.provider_order_id,
+        amount: Number(row.amount),
+        customer_name: row.customer_name,
+        item_count: row.item_count,
+        status: row.status,
+        scan_status: scanStatus,
+        expires_at: row.demo_token_expires_at,
+        transaction_ref: row.provider_payment_id,
+      },
+    });
+  } catch (error) {
+    console.error("Demo payment lookup error:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to load demo payment." });
+  }
+});
+
+// POST /api/payments/demo/:token/confirm — Called by mobile phone "Confirm Demo Payment" button
+router.post("/payments/demo/:token/confirm", async (req, res) => {
+  const token = String(req.params.token || "").trim();
+  if (!token || token.length < 16) {
+    return res.status(400).json({ success: false, message: "Invalid demo payment token." });
+  }
+  try {
+    const payRes = await pool.query(
+      "SELECT * FROM payments WHERE demo_token = $1 LIMIT 1",
+      [token]
+    );
+    if (payRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Demo payment link not found." });
+    }
+    const payment = payRes.rows[0];
+
+    if (payment.status === "successful") {
+      const invRes = await pool.query("SELECT * FROM invoices WHERE order_id = $1 LIMIT 1", [payment.order_id]);
+      return res.json({
+        success: true,
+        alreadyProcessed: true,
+        status: "successful",
+        message: "This demo payment was already confirmed.",
+        invoice_number: invRes.rows[0]?.invoice_number || null,
+        transaction_ref: payment.provider_payment_id,
+      });
+    }
+
+    if (payment.status === "failed") {
+      return res.status(409).json({
+        success: false,
+        status: "failed",
+        message: "This demo payment has already failed. Please start a new payment from checkout.",
+      });
+    }
+
+    const expired = payment.demo_token_expires_at && new Date(payment.demo_token_expires_at).getTime() <= Date.now();
+    if (expired) {
+      return res.status(410).json({
+        success: false,
+        expired: true,
+        message: "This demo QR link has expired. Please create a new order from checkout.",
+      });
+    }
+
+    const txnRef = `DEMO_UPI_${payment.order_id}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    const finalized = await finalizeDemoOrder({
+      orderId: payment.order_id,
+      providerPaymentId: txnRef,
+      paymentStatusLabel: "SIMULATED SUCCESS",
+      orderPaymentStatus: "simulated_success",
+      rawResponse: { mode: "demo", confirmedVia: "mobile_qr_page", confirmedAt: new Date().toISOString() },
+    });
+
+    if (finalized.error) {
+      return res.status(finalized.status || 400).json({ success: false, message: finalized.error });
+    }
+
+    return res.json({
+      success: true,
+      alreadyProcessed: Boolean(finalized.alreadyProcessed),
+      status: "successful",
+      order_id: finalized.order.id,
+      transaction_ref: finalized.payment.provider_payment_id,
+      invoice_number: finalized.invoice?.invoice_number || null,
+      message: "Demo Payment Successful!",
+    });
+  } catch (error) {
+    console.error("Demo confirm error:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to confirm demo payment." });
+  }
+});
+
+// POST /api/payments/demo/:token/fail — Simulates failed demo payment (cart & inventory untouched!)
+router.post("/payments/demo/:token/fail", async (req, res) => {
+  const token = String(req.params.token || "").trim();
+  if (!token || token.length < 16) {
+    return res.status(400).json({ success: false, message: "Invalid demo payment token." });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const payRes = await client.query("SELECT * FROM payments WHERE demo_token = $1", [token]);
+    if (payRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Demo payment not found." });
+    }
+    await client.query("SELECT id FROM orders WHERE id = $1 FOR UPDATE", [payRes.rows[0].order_id]);
+    const lockedPayRes = await client.query("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [payRes.rows[0].id]);
+    const payment = lockedPayRes.rows[0];
+    if (payment.status === "successful") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        success: false,
+        message: "This payment is already confirmed and cannot be marked failed.",
+      });
+    }
+    if (payment.status === "failed") {
+      await client.query("COMMIT");
+      return res.json({ success: true, status: "failed", message: "Demo Payment Failed. Your cart and inventory were not changed." });
+    }
+    await client.query(
+      `UPDATE payments
+       SET status = 'failed', scan_status = 'failed',
+           failure_reason = 'Simulated demo payment failure', updated_at = NOW()
+       WHERE id = $1`,
+      [payment.id]
+    );
+    await client.query(
+      `UPDATE orders
+       SET status = 'payment_failed', payment_status = 'failed', updated_at = NOW()
+       WHERE id = $1`,
+      [payment.order_id]
+    );
+    await client.query("COMMIT");
+    return res.json({
+      success: true,
+      status: "failed",
+      message: "Demo Payment Failed. Your cart and inventory were not changed.",
+    });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch { /* transaction may already be closed */ }
+    }
+    console.error("Demo fail error:", error.message);
+    return res.status(500).json({ success: false, message: "Unable to simulate failure." });
+  } finally {
+    client?.release();
+  }
+});
+
+// POST /api/payments/verify — Authenticated desktop helper for direct demo failure/confirmation
 router.post("/payments/verify", requireAuth, async (req, res) => {
   const orderId = parseInt(req.body?.order_id, 10);
+  const action = String(req.body?.test_action || "");
   if (!Number.isInteger(orderId) || orderId <= 0) {
     return res.status(400).json({ success: false, message: "Valid order_id is required." });
   }
-
   try {
     const payRes = await pool.query(
       "SELECT * FROM payments WHERE order_id = $1 AND user_id = $2 LIMIT 1",
@@ -493,179 +695,71 @@ router.post("/payments/verify", requireAuth, async (req, res) => {
       const ordRes = await pool.query("SELECT * FROM orders WHERE id = $1 LIMIT 1", [orderId]);
       return res.json({
         success: true,
-        alreadyVerified: true,
+        alreadyProcessed: true,
+        status: "successful",
         order: ordRes.rows[0],
         payment,
         invoice: invRes.rows[0] || null,
       });
     }
 
-    if (payment.provider === "razorpay") {
-      const rzpOrderId = String(req.body?.razorpay_order_id || payment.provider_order_id || "");
-      const rzpPaymentId = String(req.body?.razorpay_payment_id || "");
-      const rzpSignature = String(req.body?.razorpay_signature || "");
-
-      if (!rzpPaymentId || !rzpSignature) {
-        return res.status(400).json({
-          success: false,
-          message: "Missing Razorpay payment ID or signature. Payment not marked successful.",
-        });
-      }
-
-      const expected = crypto
-        .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-        .update(`${rzpOrderId}|${rzpPaymentId}`)
-        .digest("hex");
-
-      if (!safeTimingEqual(expected, rzpSignature)) {
-        await pool.query(
-          "UPDATE payments SET status = 'failed', failure_reason = 'Invalid gateway signature', updated_at = NOW() WHERE id = $1",
-          [payment.id]
+    if (action === "simulate_failure") {
+      const client = await pool.connect();
+      let updatedPayment;
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM orders WHERE id = $1 FOR UPDATE", [orderId]);
+        const locked = await client.query("SELECT * FROM payments WHERE id = $1 FOR UPDATE", [payment.id]);
+        if (locked.rows[0]?.status === "successful") {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ success: false, message: "This payment is already confirmed." });
+        }
+        const updated = await client.query(
+          `UPDATE payments SET status = 'failed', scan_status = 'failed',
+             failure_reason = 'Simulated demo payment failure', updated_at = NOW()
+           WHERE id = $1 RETURNING *`, [payment.id]
         );
-        await pool.query(
-          "UPDATE orders SET payment_status = 'failed', updated_at = NOW() WHERE id = $1",
-          [orderId]
-        );
-        return res.status(400).json({
-          success: false,
-          status: "failed",
-          message: "Payment signature verification failed.",
-        });
+        await client.query("UPDATE orders SET status = 'payment_failed', payment_status = 'failed', updated_at = NOW() WHERE id = $1", [orderId]);
+        await client.query("COMMIT");
+        updatedPayment = updated.rows[0];
+      } catch (error) {
+        try { await client.query("ROLLBACK"); } catch { /* transaction may already be closed */ }
+        throw error;
+      } finally {
+        client.release();
       }
-
-      const finalized = await finalizeVerifiedPayment({
-        orderId,
-        providerPaymentId: rzpPaymentId,
-        rawResponse: { verifiedVia: "razorpay_signature", razorpay_order_id: rzpOrderId, razorpay_payment_id: rzpPaymentId },
-      });
-      if (finalized.error) {
-        return res.status(finalized.status || 400).json({ success: false, message: finalized.error });
-      }
-      return res.json({ success: true, mode: "live", ...finalized });
-    }
-
-    // TEST MODE only (blocked in production!)
-    if (process.env.NODE_ENV === "production") {
-      return res.status(403).json({
-        success: false,
-        message: "Test mode verification is disabled in production.",
-      });
-    }
-
-    const testAction = String(req.body?.test_action || "");
-    if (testAction === "simulate_failure") {
-      const updated = await pool.query(
-        `UPDATE payments
-         SET status = 'failed', failure_reason = 'Simulated TEST MODE payment failure', updated_at = NOW()
-         WHERE id = $1
-         RETURNING *`,
-        [payment.id]
-      );
-      await pool.query(
-        "UPDATE orders SET status = 'payment_failed', payment_status = 'failed', updated_at = NOW() WHERE id = $1",
-        [orderId]
-      );
       return res.json({
         success: true,
         status: "failed",
-        mode: "test_mode",
-        payment: updated.rows[0],
+        payment: updatedPayment,
         invoice: null,
-        message: "TEST MODE: Payment marked as failed. No invoice generated and inventory was not changed.",
+        message: "Demo Payment Failed. Your cart remains unchanged and no invoice was generated.",
       });
     }
 
-    if (testAction === "simulate_success") {
-      const testTxn = `TEST_TXN_${orderId}_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-      const finalized = await finalizeVerifiedPayment({
+    if (action === "simulate_success") {
+      const txnRef = `DEMO_UPI_${orderId}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+      const finalized = await finalizeDemoOrder({
         orderId,
-        providerPaymentId: testTxn,
-        rawResponse: { mode: "test_mode", simulated: true, verifiedAt: new Date().toISOString() },
+        providerPaymentId: txnRef,
+        paymentStatusLabel: "SIMULATED SUCCESS",
+        orderPaymentStatus: "simulated_success",
+        rawResponse: { mode: "demo", simulated: true },
       });
       if (finalized.error) {
         return res.status(finalized.status || 400).json({ success: false, message: finalized.error });
       }
-      return res.json({
-        success: true,
-        status: "successful",
-        mode: "test_mode",
-        ...finalized,
-      });
+      return res.json({ success: true, status: "successful", ...finalized });
     }
 
-    return res.status(400).json({
-      success: false,
-      message: "Payment is still pending. Complete verification before marking successful.",
-    });
+    return res.status(400).json({ success: false, message: "Waiting for demo payment confirmation." });
   } catch (error) {
-    console.error("Verify payment error:", error.message);
+    console.error("Verify demo payment error:", error.message);
     return res.status(500).json({ success: false, message: "Unable to verify payment." });
   }
 });
 
-// POST /api/payments/webhook — Razorpay webhook handler with HMAC verification
-router.post("/payments/webhook", async (req, res) => {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
-  if (!secret) {
-    return res.status(503).json({ success: false, message: "Webhook secret not configured" });
-  }
-  const signature = req.headers["x-razorpay-signature"];
-  const rawBody = req.rawBody || JSON.stringify(req.body || {});
-  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-
-  if (!safeTimingEqual(expected, signature)) {
-    return res.status(400).json({ success: false, message: "Invalid webhook signature" });
-  }
-
-  try {
-    const event = req.body?.event;
-    const payEntity = req.body?.payload?.payment?.entity;
-    const qrEntity = req.body?.payload?.qr_code?.entity;
-
-    if (event === "payment.captured" || event === "qr_code.credited") {
-      const rzpOrderId = payEntity?.order_id;
-      const rzpQrId = qrEntity?.id;
-      const rzpPaymentId = payEntity?.id;
-
-      const found = await pool.query(
-        `SELECT order_id FROM payments
-         WHERE (provider_order_id = $1 AND $1 IS NOT NULL)
-            OR (provider_qr_id = $2 AND $2 IS NOT NULL)
-         LIMIT 1`,
-        [rzpOrderId || null, rzpQrId || null]
-      );
-      if (found.rows.length > 0) {
-        await finalizeVerifiedPayment({
-          orderId: found.rows[0].order_id,
-          providerPaymentId: rzpPaymentId || `RZP_WH_${Date.now()}`,
-          rawResponse: req.body,
-        });
-      }
-    } else if (event === "payment.failed" && payEntity?.order_id) {
-      const found = await pool.query(
-        "SELECT id, order_id, status FROM payments WHERE provider_order_id = $1 LIMIT 1",
-        [payEntity.order_id]
-      );
-      if (found.rows.length > 0 && found.rows[0].status !== "successful") {
-        await pool.query(
-          "UPDATE payments SET status = 'failed', failure_reason = $1, updated_at = NOW() WHERE id = $2",
-          [payEntity.error_description || "Payment failed at gateway", found.rows[0].id]
-        );
-        await pool.query(
-          "UPDATE orders SET status = 'payment_failed', payment_status = 'failed', updated_at = NOW() WHERE id = $1",
-          [found.rows[0].order_id]
-        );
-      }
-    }
-
-    return res.json({ success: true });
-  } catch (error) {
-    console.error("Webhook error:", error.message);
-    return res.status(500).json({ success: false, message: "Webhook processing failed" });
-  }
-});
-
-// GET /api/payments/:orderId/status
+// GET /api/payments/:orderId/status — Polled by desktop checkout screen for live mobile-to-PC sync
 router.get("/payments/:orderId/status", requireAuth, async (req, res) => {
   const orderId = parseInt(req.params.orderId, 10);
   if (!Number.isInteger(orderId) || orderId <= 0) {
@@ -693,7 +787,7 @@ router.get("/payments/:orderId/status", requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/invoices/:orderId — returns invoice only for verified paid orders
+// GET /api/invoices/:orderId — Returns invoice only for confirmed demo UPI or Cash orders
 router.get("/invoices/:orderId", requireAuth, async (req, res) => {
   const orderId = parseInt(req.params.orderId, 10);
   if (!Number.isInteger(orderId) || orderId <= 0) {
@@ -708,7 +802,7 @@ router.get("/invoices/:orderId", requireAuth, async (req, res) => {
     if (invRes.rows.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "Invoice not available. Only verified paid orders generate an invoice.",
+        message: "Invoice not available. Failed or pending payments do not generate invoices.",
       });
     }
     return res.json({ success: true, invoice: invRes.rows[0] });

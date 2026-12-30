@@ -10,6 +10,10 @@ export async function runMigrations() {
     const migrations = [
         "001_add_app_tables.sql",
         "002_add_product_discounts.sql",
+        "003_add_deals_table.sql",
+        "004_add_combos_tables.sql",
+        "005_add_payments_invoices.sql",
+        "006_add_demo_payment_tokens.sql",
     ];
     for (const filename of migrations) {
         const sqlPath = path.join(__dirname, "migrations", filename);
