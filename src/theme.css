@@ -2394,3 +2394,282 @@
 .admin-search-option:hover {
   background: rgba(52, 211, 153, 0.1);
 }
+
+/* Password visibility toggle, strength meter & phone validation */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input {
+  padding-right: 42px !important;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--accent);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.pw-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.pw-strength-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.theme-light .pw-strength-track {
+  background: rgba(6, 78, 59, 0.12);
+}
+
+.pw-strength-bar {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 220ms ease, background-color 220ms ease;
+}
+
+.pw-strength-bar.weak { background: #f87171; }
+.pw-strength-bar.fair { background: #fbbf24; }
+.pw-strength-bar.good { background: #34d399; }
+.pw-strength-bar.strong { background: #22d3ee; }
+
+.pw-strength-label {
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.pw-strength-label.weak { color: #f87171; }
+.pw-strength-label.fair { color: #fbbf24; }
+.pw-strength-label.good { color: #34d399; }
+.pw-strength-label.strong { color: #22d3ee; }
+
+.input-invalid {
+  border-color: rgba(248, 113, 113, 0.65) !important;
+}
+
+.field-error {
+  font-size: 10.5px;
+  color: #f87171;
+  font-weight: 600;
+}
+
+/* ================================================================
+   UPI QR PAYMENT MODAL & INVOICE PAPER
+   ================================================================ */
+.payment-qr-modal {
+  width: min(100%, 460px) !important;
+}
+
+.qr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0 4px;
+}
+
+.qr-frame {
+  padding: 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid rgba(52, 211, 153, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  display: grid;
+  place-items: center;
+}
+
+.qr-svg {
+  display: block;
+}
+
+.pay-status-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.pay-status-circle.ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 2px solid rgba(52, 211, 153, 0.45);
+}
+.pay-status-circle.fail {
+  background: rgba(248, 113, 113, 0.16);
+  color: #f87171;
+  border: 2px solid rgba(248, 113, 113, 0.45);
+}
+
+.invoice-modal {
+  width: min(100%, 760px) !important;
+}
+
+.invoice-paper {
+  background: #ffffff;
+  color: #062118;
+  border-radius: 14px;
+  padding: 24px;
+  border: 1px solid #d1e7dd;
+}
+
+.test-banner {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.inv-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  border-bottom: 2px solid #059669;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.inv-brand {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  color: #059669;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.inv-sub {
+  font-size: 10px;
+  color: #4b635a;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.inv-meta {
+  text-align: right;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+  font-size: 12.5px;
+}
+
+.inv-box {
+  padding: 12px;
+  border: 1px solid #d1e7dd;
+  border-radius: 10px;
+  background: #f4fbf7;
+  line-height: 1.5;
+}
+
+.inv-box h4 {
+  margin: 0 0 5px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #059669;
+}
+
+.inv-paid {
+  color: #047857;
+  font-weight: 800;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-bottom: 16px;
+}
+
+.inv-table th,
+.inv-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #dceee5;
+  text-align: left;
+}
+
+.inv-table th {
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.inv-table .num {
+  text-align: right;
+}
+
+.totals {
+  width: 260px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.totals-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+
+.totals-row.final {
+  border-top: 2px solid #059669;
+  margin-top: 6px;
+  padding-top: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #059669;
+}
+
+.inv-foot {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid #dceee5;
+  font-size: 11px;
+  color: #5c7c6f;
+  text-align: center;
+}
+
+.invoice-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .inv-grid {
+    grid-template-columns: 1fr;
+  }
+}

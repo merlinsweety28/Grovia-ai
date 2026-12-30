@@ -11,6 +11,7 @@ import featureRoutes from "./routes/featureRoutes.js";
 import chatRoutes from "./routes/chatRoutes.js";
 import dealRoutes from "./routes/dealRoutes.js";
 import comboRoutes from "./routes/comboRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
 import { isAiConfigured } from "./services/aiService.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +50,16 @@ app.use(
         allowedHeaders: ["Content-Type", "Authorization"],
     })
 );
-app.use(express.json({ limit: "2mb" }));
+app.use(
+    express.json({
+        limit: "2mb",
+        verify: (req, _res, buf) => {
+            if (req.originalUrl && req.originalUrl.startsWith("/api/payments/webhook")) {
+                req.rawBody = buf.toString("utf8");
+            }
+        },
+    })
+);
 
 // Home & health check
 app.get("/", (req, res) => {
@@ -83,6 +93,7 @@ app.use("/api", featureRoutes);
 app.use("/api", chatRoutes);
 app.use("/api", dealRoutes);
 app.use("/api", comboRoutes);
+app.use("/api", paymentRoutes);
 
 // Global error handler (never leaks stack traces or DB secrets)
 app.use((err, req, res, _next) => {

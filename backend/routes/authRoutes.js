@@ -14,6 +14,30 @@ const authLimiter = rateLimit({
     message: { success: false, message: "Too many authentication attempts. Please try again later." },
 });
 
+const PHONE_REGEX = /^\d{10}$/;
+
+function validatePhone(raw) {
+    const cleaned = String(raw || "").trim();
+    if (!cleaned) return { value: null, error: null };
+    if (!PHONE_REGEX.test(cleaned)) {
+        return { value: null, error: "Phone number must be exactly 10 digits (numbers only)." };
+    }
+    return { value: cleaned, error: null };
+}
+
+function validatePasswordStrength(password) {
+    if (!password || !password.trim()) {
+        return "Password is required.";
+    }
+    if (password.length < 8) {
+        return "Password must be at least 8 characters long.";
+    }
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+        return "Password must contain at least one letter and one number.";
+    }
+    return null;
+}
+
 function sanitizeUser(row) {
     return {
         id: row.id,
@@ -105,17 +129,29 @@ router.post("/register", authLimiter, async (req, res) => {
         const email = rawEmail || (emailLooksValid ? username.toLowerCase() : null);
         const fullName = String(req.body?.full_name || req.body?.fullName || username).trim();
         const password = String(req.body?.password || "");
-        const phone = String(req.body?.phone || "").trim() || null;
+        const phoneCheck = validatePhone(req.body?.phone);
+        if (phoneCheck.error) {
+            return res.status(400).json({ success: false, message: phoneCheck.error });
+        }
+        const phone = phoneCheck.value;
         const address = String(req.body?.address || "").trim() || null;
 
         if (!username || username.length < 3 || username.length > 60) {
             return res.status(400).json({ success: false, message: "Username must be 3–60 characters" });
         }
-        if (password.length < 6) {
-            return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+        const pwError = validatePasswordStrength(password);
+        if (pwError) {
+            return res.status(400).json({ success: false, message: pwError });
         }
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return res.status(400).json({ success: false, message: "Please provide a valid email address" });
+        }
+
+        if (phone) {
+            const dupPhone = await pool.query("SELECT id FROM app_users WHERE phone = $1 LIMIT 1", [phone]);
+            if (dupPhone.rows.length > 0) {
+                return res.status(409).json({ success: false, message: "This phone number is already registered." });
+            }
         }
 
         const hash = await bcrypt.hash(password, 12);
@@ -131,7 +167,10 @@ router.post("/register", authLimiter, async (req, res) => {
         return res.status(201).json({ success: true, token, user: sanitizeUser(user) });
     } catch (error) {
         if (error.code === "23505") {
-            return res.status(409).json({ success: false, message: "Username or email is already registered" });
+            const msg = String(error.constraint || error.detail || "").toLowerCase().includes("phone")
+                ? "This phone number is already registered."
+                : "Username or email is already registered";
+            return res.status(409).json({ success: false, message: msg });
         }
         console.error("Registration error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to create customer account" });
@@ -157,7 +196,23 @@ router.patch("/profile", requireAuth, async (req, res) => {
     try {
         const fullName = req.body?.full_name !== undefined ? String(req.body.full_name).trim() : null;
         const email = req.body?.email !== undefined ? String(req.body.email).trim().toLowerCase() || null : undefined;
-        const phone = req.body?.phone !== undefined ? String(req.body.phone).trim() || null : undefined;
+        let phone = undefined;
+        if (req.body?.phone !== undefined) {
+            const phoneCheck = validatePhone(req.body.phone);
+            if (phoneCheck.error) {
+                return res.status(400).json({ success: false, message: phoneCheck.error });
+            }
+            phone = phoneCheck.value;
+            if (phone) {
+                const dupPhone = await pool.query(
+                    "SELECT id FROM app_users WHERE phone = $1 AND id <> $2 LIMIT 1",
+                    [phone, req.user.id]
+                );
+                if (dupPhone.rows.length > 0) {
+                    return res.status(409).json({ success: false, message: "This phone number is already registered." });
+                }
+            }
+        }
         const address = req.body?.address !== undefined ? String(req.body.address).trim() || null : undefined;
 
         const existingRes = await pool.query("SELECT * FROM app_users WHERE id = $1", [req.user.id]);
@@ -186,7 +241,10 @@ router.patch("/profile", requireAuth, async (req, res) => {
         return res.json({ success: true, user: sanitizeUser(result.rows[0]) });
     } catch (error) {
         if (error.code === "23505") {
-            return res.status(409).json({ success: false, message: "Email is already in use" });
+            const msg = String(error.constraint || error.detail || "").toLowerCase().includes("phone")
+                ? "This phone number is already registered."
+                : "Email is already in use";
+            return res.status(409).json({ success: false, message: msg });
         }
         console.error("Profile update error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to update profile" });

@@ -275,11 +275,19 @@ router.post("/orders", requireAuth, async (req, res) => {
     }
 });
 
-// Customer's order history
+// Customer's order history (includes payment status & invoice metadata when paid)
 router.get("/orders", requireAuth, async (req, res) => {
     try {
         const ordersRes = await pool.query(
-            "SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50",
+            `SELECT o.*,
+                    p.status AS pay_status, p.provider AS pay_provider, p.provider_payment_id, p.failure_reason, p.verified_at,
+                    inv.invoice_number, inv.issued_at AS invoice_issued_at
+             FROM orders o
+             LEFT JOIN payments p ON p.order_id = o.id
+             LEFT JOIN invoices inv ON inv.order_id = o.id
+             WHERE o.user_id = $1
+             ORDER BY o.created_at DESC
+             LIMIT 50`,
             [req.user.id]
         );
         const orders = [];

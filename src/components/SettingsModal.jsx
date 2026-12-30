@@ -4,7 +4,8 @@ import { apiRequest } from "../lib/api.js";
 export default function SettingsModal({ user, theme, onToggleTheme, onUserUpdate, onLogout, onOpenAuth, onClose }) {
   const [fullName, setFullName] = useState(user?.full_name || "");
   const [email, setEmail] = useState(user?.email || "");
-  const [phone, setPhone] = useState(user?.phone || "");
+  const [phone, setPhone] = useState(String(user?.phone || "").replace(/\D/g, "").slice(0, 10));
+  const [phoneError, setPhoneError] = useState("");
   const [address, setAddress] = useState(user?.address || "");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -14,6 +15,11 @@ export default function SettingsModal({ user, theme, onToggleTheme, onUserUpdate
     e.preventDefault();
     setNotice("");
     setError("");
+    if (phone.length > 0 && phone.length !== 10) {
+      setPhoneError("Phone number must be exactly 10 digits.");
+      setError("Please enter a valid 10-digit Indian mobile number.");
+      return;
+    }
     setSaving(true);
     try {
       const data = await apiRequest("/api/auth/profile", {
@@ -67,8 +73,37 @@ export default function SettingsModal({ user, theme, onToggleTheme, onUserUpdate
             </label>
             <div className="form-row-2">
               <label className="field">
-                <span>Phone</span>
-                <input className="grovia-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                <span>Phone (10 digits)</span>
+                <input
+                  className={`grovia-input ${phoneError ? "input-invalid" : ""}`}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  placeholder="9876543210"
+                  value={phone}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    setPhone(cleaned);
+                    setPhoneError(cleaned.length > 0 && cleaned.length < 10 ? "Phone number must be exactly 10 digits." : "");
+                  }}
+                  onKeyDown={(e) => {
+                    const ok = ["Backspace", "Delete", "Tab", "ArrowLeft", "ArrowRight", "Home", "End", "Enter"];
+                    if (ok.includes(e.key) || e.ctrlKey || e.metaKey) return;
+                    if (!/^\d$/.test(e.key) || phone.length >= 10) e.preventDefault();
+                  }}
+                  onPaste={(e) => {
+                    const digits = (e.clipboardData?.getData("text") || "").replace(/\D/g, "");
+                    e.preventDefault();
+                    if (digits.length > 10) {
+                      setPhoneError("Cannot paste more than 10 digits.");
+                      return;
+                    }
+                    setPhone(digits);
+                    setPhoneError(digits.length > 0 && digits.length < 10 ? "Phone number must be exactly 10 digits." : "");
+                  }}
+                />
+                {phoneError && <span className="field-error">{phoneError}</span>}
               </label>
               <label className="field">
                 <span>Default Address</span>

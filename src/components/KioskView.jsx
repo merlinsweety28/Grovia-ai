@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import DealsSection from "./DealsSection.jsx";
 import ProductImage from "./ProductImage.jsx";
+import CheckoutPanel from "./CheckoutPanel.jsx";
+import InvoiceModal from "./InvoiceModal.jsx";
 import {
   IconCart,
   IconCheck,
@@ -10,7 +12,6 @@ import {
   IconSearch,
   IconSparkle,
   IconStar,
-  IconTrash,
 } from "./Icons.jsx";
 
 export default function KioskView({
@@ -43,8 +44,7 @@ export default function KioskView({
   const [detail, setDetail] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
-  const [address, setAddress] = useState(user?.address || "");
-  const [paymentMethod, setPaymentMethod] = useState("pay_on_delivery_demo");
+  const [activeInvoice, setActiveInvoice] = useState(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -145,19 +145,23 @@ export default function KioskView({
     } catch (err) { setError(err.message); }
   };
 
-  const placeOrder = async (e) => {
-    e.preventDefault();
+  const handleViewInvoice = async (orderId) => {
     setError("");
-    setNotice("");
     try {
-      const data = await apiRequest("/api/orders", {
-        method: "POST",
-        body: JSON.stringify({ shipping_address: address, payment_method: paymentMethod }),
-      });
-      setNotice(`Order #${data.order.id} placed! Stock updated in Neon PostgreSQL.`);
-      await Promise.all([loadCart(), loadOrders(), loadProducts()]);
-      setSubTab("orders");
-    } catch (err) { setError(err.message); }
+      const data = await apiRequest(`/api/invoices/${orderId}`);
+      setActiveInvoice(data.invoice);
+    } catch (err) {
+      setError(err.message || "Invoice is not available for this order.");
+    }
+  };
+
+  const handlePaymentComplete = async (data) => {
+    setNotice(
+      data?.invoice
+        ? `Order #${data.order.id} confirmed! Invoice ${data.invoice.invoice_number} generated.`
+        : `Order #${data.order.id} confirmed!`
+    );
+    await Promise.all([loadCart(), loadOrders(), loadProducts()]);
   };
 
   const openDetail = async (id) => {
@@ -453,66 +457,19 @@ export default function KioskView({
             <button type="button" className="btn-primary" onClick={() => setSubTab("shop")}>Browse Groceries</button>
           </div>
         ) : (
-          <div className="cart-layout-grid">
-            <div className="panel-card">
-              <h3>Cart Items ({cart.item_count})</h3>
-              <ul className="cart-page-list">
-                {cart.items.map((it) => (
-                  <li key={it.product_id} className="cart-page-item">
-                    <div className="cart-item-thumb">
-                      <ProductImage product={it} alt={it.name} />
-                    </div>
-                    <div className="cart-item-details">
-                      <span className="product-category">{it.category || "Grocery"}</span>
-                      <strong>{it.name}</strong>
-                      <div className="muted-sm">
-                        {formatPrice(it.effective_price)} / {it.unit} · Stock: {it.stock}
-                      </div>
-                    </div>
-                    <div className="cart-item-actions">
-                      <div className="cart-qty-control">
-                        <button type="button" className="cart-qty-btn" onClick={() => updateCartQty(it.product_id, it.quantity - 1)}>−</button>
-                        <span className="cart-qty-value">{it.quantity}</span>
-                        <button type="button" className="cart-qty-btn" disabled={it.quantity >= it.stock} onClick={() => updateCartQty(it.product_id, it.quantity + 1)}>+</button>
-                      </div>
-                      <strong className="md-price cart-line-price">{formatPrice(it.line_total)}</strong>
-                      <button
-                        type="button"
-                        className="cart-remove-btn"
-                        onClick={() => removeCartItem(it.product_id)}
-                        aria-label={`Remove ${it.name}`}
-                      >
-                        <IconTrash size={15} />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <form onSubmit={placeOrder} className="panel-card form-stack checkout-card">
-              <h3>Checkout Summary</h3>
-              <div className="summary-line"><span>Subtotal</span><span>{formatPrice(cart.subtotal)}</span></div>
-              <div className="summary-line"><span>Discounts</span><span className="md-price">−{formatPrice(cart.discount_total)}</span></div>
-              <div className="summary-line total"><strong>Total</strong><strong className="md-price">{formatPrice(cart.total)}</strong></div>
-
-              <label className="field">
-                <span>Delivery Address</span>
-                <textarea className="grovia-input" rows={2} value={address} onChange={(e) => setAddress(e.target.value)} required placeholder="Enter delivery address" />
-              </label>
-
-              <label className="field">
-                <span>Payment Option (Demo — no real charge)</span>
-                <select className="grovia-input" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
-                  <option value="pay_on_delivery_demo">Pay on Delivery (Demo)</option>
-                  <option value="demo_upi">UPI Placeholder (Demo)</option>
-                </select>
-              </label>
-
-              <button type="submit" className="btn-primary full-btn">Place Order</button>
-              <small className="muted-sm">Note: No real payment gateway is charged in this build. Orders and stock updates persist in Neon PostgreSQL.</small>
-            </form>
-          </div>
+          <CheckoutPanel
+            user={user}
+            cart={cart}
+            onUpdateQty={updateCartQty}
+            onRemoveItem={removeCartItem}
+            onBrowseShop={() => setSubTab("shop")}
+            onPaymentComplete={handlePaymentComplete}
+            onViewInvoice={(inv) => {
+              setActiveInvoice(inv);
+              setSubTab("orders");
+            }}
+            onError={setError}
+          />
         )
       )}
 
@@ -533,28 +490,47 @@ export default function KioskView({
           </div>
         ) : (
           <div className="form-stack">
-            {orders.map((o) => (
-              <div key={o.id} className="panel-card order-card">
-                <div className="panel-head-row">
-                  <div>
-                    <strong>Order #{o.id}</strong>
-                    <div className="muted-sm">{formatDate(o.created_at)} · {o.shipping_address || "No address"}</div>
+            {orders.map((o) => {
+              const isPaid = o.payment_status === "paid" || o.pay_status === "successful";
+              const isFailed = o.payment_status === "failed" || o.pay_status === "failed";
+              return (
+                <div key={o.id} className="panel-card order-card">
+                  <div className="panel-head-row">
+                    <div>
+                      <strong>Order #{o.id}</strong>
+                      <div className="muted-sm">
+                        {formatDate(o.created_at)} · {o.shipping_address || "No address"}
+                        {o.transaction_ref && ` · Ref: ${o.transaction_ref}`}
+                      </div>
+                    </div>
+                    <div className="btn-row-tight">
+                      <span className={`stock-badge ${isPaid ? "stock-in" : isFailed ? "stock-out" : "stock-low"}`}>
+                        {isPaid ? "paid" : isFailed ? "failed" : o.payment_status || "pending"}
+                      </span>
+                      <span className="stock-badge stock-in">{o.status}</span>
+                      <strong className="md-price">{formatPrice(o.total)}</strong>
+                      {isPaid && o.invoice_number && (
+                        <button
+                          type="button"
+                          className="catalog-btn-sm"
+                          onClick={() => handleViewInvoice(o.id)}
+                        >
+                          View Invoice
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="btn-row-tight">
-                    <span className="stock-badge stock-in">{o.status}</span>
-                    <strong className="md-price">{formatPrice(o.total)}</strong>
-                  </div>
+                  <ul className="simple-list">
+                    {(o.items || []).map((i) => (
+                      <li key={i.id}>
+                        <span>{i.product_name} × {i.quantity}</span>
+                        <span>{formatPrice(i.line_total)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="simple-list">
-                  {(o.items || []).map((i) => (
-                    <li key={i.id}>
-                      <span>{i.product_name} × {i.quantity}</span>
-                      <span>{formatPrice(i.line_total)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )
       )}
@@ -635,6 +611,10 @@ export default function KioskView({
           </div>
         );
       })()}
+
+      {activeInvoice && (
+        <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
+      )}
     </div>
   );
 }

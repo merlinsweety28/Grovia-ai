@@ -98,8 +98,14 @@ function App() {
   const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshKeys, setRefreshKeys] = useState({
+    products: 0,
+    deals: 0,
+    combos: 0,
+    orders: 0,
+  });
   const [refreshing, setRefreshing] = useState(false);
+  const refreshInFlightRef = useRef(false);
 
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem("grovia-theme") === "light" ? "light" : "dark"; }
@@ -208,12 +214,50 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Refresh ONLY the currently active page's data without reloading the app
   const handleRefresh = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     setRefreshing(true);
-    setRefreshKey((k) => k + 1);
-    await Promise.allSettled([checkHealth(), loadCart(), loadConversations()]);
-    setTimeout(() => setRefreshing(false), 550);
-  }, [checkHealth, loadCart, loadConversations]);
+    try {
+      if (active === "Products") {
+        setRefreshKeys((prev) => ({ ...prev, products: prev.products + 1 }));
+        await checkHealth();
+      } else if (active === "Deals") {
+        setRefreshKeys((prev) => ({ ...prev, deals: prev.deals + 1 }));
+        await checkHealth();
+      } else if (active === "Combos") {
+        setRefreshKeys((prev) => ({ ...prev, combos: prev.combos + 1 }));
+        await checkHealth();
+      } else if (active === "Shopping Cart") {
+        await loadCart();
+      } else if (active === "Orders") {
+        setRefreshKeys((prev) => ({ ...prev, orders: prev.orders + 1 }));
+      } else if (active === "Chat") {
+        const tasks = [checkHealth(), loadConversations()];
+        if (currentConvId && user) {
+          tasks.push(
+            apiRequest(`/api/chats/${currentConvId}`).then((data) => {
+              if (Array.isArray(data.messages)) {
+                setMessages(data.messages);
+              }
+            })
+          );
+        }
+        await Promise.all(tasks);
+      } else {
+        await checkHealth();
+      }
+      showCartToast(`${PAGE_LABELS[active]?.title || active} refreshed`);
+    } catch (err) {
+      showCartToast(err.message || "Unable to refresh right now.");
+    } finally {
+      setTimeout(() => {
+        setRefreshing(false);
+        refreshInFlightRef.current = false;
+      }, 450);
+    }
+  }, [active, checkHealth, currentConvId, loadCart, loadConversations, showCartToast, user]);
 
   const navigate = useCallback((view) => {
     setActive(view);
@@ -499,7 +543,7 @@ function App() {
           subTab={tabMap[active] || "shop"}
           onSubTabChange={(nextTab) => navigate(reverseMap[nextTab] || "Products")}
           onOpenCombos={() => navigate("Combos")}
-          refreshKey={refreshKey}
+          refreshKey={active === "Orders" ? refreshKeys.orders : refreshKeys.products}
         />
       );
     }
@@ -508,7 +552,7 @@ function App() {
         <DealsSection
           user={user}
           onOpenAuth={(m) => setAuthModal(m)}
-          refreshKey={refreshKey}
+          refreshKey={refreshKeys.deals}
           onAddedToCart={(cartData, productName) => {
             setCart(cartData);
             showCartToast(productName ? `Added ${productName} to cart` : "Added item to cart");
@@ -523,7 +567,7 @@ function App() {
           onOpenAuth={(m) => setAuthModal(m)}
           onCartChange={setCart}
           onCartAdded={showCartToast}
-          refreshKey={refreshKey}
+          refreshKey={refreshKeys.combos}
         />
       );
     }
@@ -885,8 +929,9 @@ function App() {
               type="button"
               className={`topbar-icon-btn ${refreshing ? "is-spinning" : ""}`}
               onClick={handleRefresh}
-              aria-label="Refresh live data"
-              title="Refresh live data"
+              disabled={refreshing}
+              aria-label={`Refresh ${pageMeta.title}`}
+              title={`Refresh ${pageMeta.title}`}
             >
               <IconRefresh size={16} />
             </button>
