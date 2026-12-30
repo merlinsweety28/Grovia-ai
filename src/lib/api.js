@@ -3,19 +3,48 @@
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 const TOKEN_KEY = "grovia-auth-token";
+const REMEMBERED_USER_KEY = "grovia-remembered-user";
 
 export function getStoredToken() {
   try {
-    return localStorage.getItem(TOKEN_KEY) || "";
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
   } catch {
     return "";
   }
 }
 
-export function setStoredToken(token) {
+export function setStoredToken(token, rememberMe = true) {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (!token) {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+      return;
+    }
+    if (rememberMe) {
+      localStorage.setItem(TOKEN_KEY, token);
+      sessionStorage.removeItem(TOKEN_KEY);
+    } else {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      localStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+export function getRememberedIdentifier() {
+  try {
+    return localStorage.getItem(REMEMBERED_USER_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setRememberedIdentifier(identifier) {
+  try {
+    const clean = String(identifier || "").trim();
+    if (clean) localStorage.setItem(REMEMBERED_USER_KEY, clean);
+    else localStorage.removeItem(REMEMBERED_USER_KEY);
   } catch {
     /* ignore storage errors */
   }

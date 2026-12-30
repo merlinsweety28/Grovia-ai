@@ -78,7 +78,8 @@ router.post("/admin/login", authLimiter, async (req, res) => {
             return res.status(401).json({ success: false, message: "Invalid administrator credentials" });
         }
 
-        const token = signToken(user);
+        const rememberMe = typeof req.body?.rememberMe === "boolean" ? req.body.rememberMe : undefined;
+        const token = signToken(user, { rememberMe });
         return res.json({ success: true, token, user: sanitizeUser(user) });
     } catch (error) {
         console.error("Admin login error:", error.message);
@@ -112,7 +113,8 @@ router.post("/login", authLimiter, async (req, res) => {
             return res.status(401).json({ success: false, message: "Invalid credentials" });
         }
 
-        const token = signToken(user);
+        const rememberMe = typeof req.body?.rememberMe === "boolean" ? req.body.rememberMe : undefined;
+        const token = signToken(user, { rememberMe });
         return res.json({ success: true, token, user: sanitizeUser(user) });
     } catch (error) {
         console.error("Login error:", error.message);

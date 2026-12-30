@@ -14,7 +14,7 @@ import DealsSection from "./components/DealsSection.jsx";
 import CombosView from "./components/CombosView.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import DemoPayPage from "./components/DemoPayPage.jsx";
-import WelcomeScreen from "./components/WelcomeScreen.jsx";
+import LoginPage from "./components/LoginPage.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
 import {
   IconArrowUpRight,
@@ -82,6 +82,57 @@ const PAGE_LABELS = {
   "Pantry Management": { title: "Pantry", sub: "Track home inventory & expiry" },
 };
 
+const VIEW_TO_PATH = {
+  Chat: "/chat",
+  Products: "/store",
+  Deals: "/deals",
+  Combos: "/combos",
+  "Shopping Cart": "/cart",
+  Orders: "/orders",
+  Wishlist: "/wishlist",
+  Admin: "/admin",
+  "Shopping Lists": "/lists",
+  "Budget Planner": "/budget",
+  "Meal Planner": "/meals",
+  "Pantry Management": "/pantry",
+};
+
+const PATH_TO_VIEW = Object.fromEntries(
+  Object.entries(VIEW_TO_PATH).map(([view, path]) => [path, view])
+);
+
+const ADMIN_ONLY_VIEWS = new Set(["Admin"]);
+const AUTH_REQUIRED_VIEWS = new Set([
+  "Shopping Cart",
+  "Orders",
+  "Wishlist",
+  "Shopping Lists",
+  "Budget Planner",
+  "Pantry Management",
+  "Admin",
+]);
+
+function getViewFromLocation() {
+  try {
+    const cleanPath = window.location.pathname.replace(/\/+$/, "") || "/";
+    return PATH_TO_VIEW[cleanPath] || null;
+  } catch {
+    return null;
+  }
+}
+
+function syncBrowserUrl(path, replace = false) {
+  try {
+    if (typeof window === "undefined") return;
+    const current = window.location.pathname + window.location.search;
+    if (current === path) return;
+    if (replace) window.history.replaceState({}, "", path);
+    else window.history.pushState({}, "", path);
+  } catch {
+    /* ignore history errors */
+  }
+}
+
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
@@ -107,6 +158,7 @@ function App() {
   });
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
+  const [authNotice, setAuthNotice] = useState("");
   const [guestMode, setGuestMode] = useState(false);
   const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -168,16 +220,38 @@ function App() {
 
   useEffect(() => { checkHealth(); }, [checkHealth]);
 
-  // Restore session if token exists
+  // Restore session if token exists & enforce initial role-based route protection
   useEffect(() => {
-    if (!getStoredToken()) { setAuthReady(true); return; }
+    const token = getStoredToken();
+    if (!token) {
+      setAuthReady(true);
+      if (!demoPayToken) syncBrowserUrl("/login", true);
+      return;
+    }
     apiRequest("/api/auth/me")
-      .then((d) => setUser(d.user))
+      .then((d) => {
+        const authedUser = d.user;
+        setUser(authedUser);
+        const requestedView = getViewFromLocation();
+        if (authedUser?.role === "admin") {
+          const target = requestedView && requestedView !== "Chat" ? requestedView : "Admin";
+          setActive(target);
+          syncBrowserUrl(VIEW_TO_PATH[target] || "/admin", true);
+        } else {
+          const safeTarget =
+            requestedView && !ADMIN_ONLY_VIEWS.has(requestedView) ? requestedView : "Products";
+          setActive(safeTarget);
+          syncBrowserUrl(VIEW_TO_PATH[safeTarget] || "/store", true);
+        }
+      })
       .catch(() => {
         setStoredToken("");
         setUser(null);
-      }).finally(() => setAuthReady(true));
-  }, []);
+        setAuthNotice("Your session has expired. Please sign in again.");
+        if (!demoPayToken) syncBrowserUrl("/login", true);
+      })
+      .finally(() => setAuthReady(true));
+  }, [demoPayToken]);
 
   const loadConversations = useCallback(async () => {
     if (!user) {
@@ -277,9 +351,51 @@ function App() {
   }, [active, checkHealth, currentConvId, loadCart, loadConversations, showCartToast, user]);
 
   const navigate = useCallback((view) => {
+    if (ADMIN_ONLY_VIEWS.has(view) && user?.role !== "admin") {
+      setMobileNavOpen(false);
+      if (!user) {
+        setAuthModal("admin-login");
+      } else {
+        showCartToast("Administrator access is required for the Admin Portal.");
+      }
+      return;
+    }
+    if (AUTH_REQUIRED_VIEWS.has(view) && !user) {
+      setMobileNavOpen(false);
+      setAuthModal("customer-login");
+      return;
+    }
     setActive(view);
     setMobileNavOpen(false);
-  }, []);
+    syncBrowserUrl(VIEW_TO_PATH[view] || "/store");
+  }, [user, showCartToast]);
+
+  // Keep browser Back/Forward navigation protected
+  useEffect(() => {
+    const onPopState = () => {
+      if (!user && !guestMode) {
+        syncBrowserUrl("/login", true);
+        return;
+      }
+      const view = getViewFromLocation();
+      if (!view) return;
+      if (ADMIN_ONLY_VIEWS.has(view) && user?.role !== "admin") {
+        const fallback = "Products";
+        setActive(fallback);
+        syncBrowserUrl(VIEW_TO_PATH[fallback], true);
+        return;
+      }
+      if (AUTH_REQUIRED_VIEWS.has(view) && !user) {
+        const fallback = "Products";
+        setActive(fallback);
+        syncBrowserUrl(VIEW_TO_PATH[fallback], true);
+        return;
+      }
+      setActive(view);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [user, guestMode]);
 
   const handleCartUpdateQty = useCallback(async (productId, quantity) => {
     if (!user) {
@@ -339,14 +455,27 @@ function App() {
     stopSpeech();
     setStoredToken("");
     setUser(null);
+    setGuestMode(false);
+    setAuthNotice("");
     setConversations([]);
     setCurrentConvId(null);
     setMessages([]);
     setCart(EMPTY_CART);
     setCartDrawerOpen(false);
     setSettingsOpen(false);
-    navigate("Chat");
+    setActive("Products");
+    syncBrowserUrl("/login");
   };
+
+  const handleAuthenticated = useCallback((loggedInUser) => {
+    setUser(loggedInUser);
+    setGuestMode(false);
+    setAuthModal(null);
+    setAuthNotice("");
+    const targetView = loggedInUser?.role === "admin" ? "Admin" : "Products";
+    setActive(targetView);
+    syncBrowserUrl(VIEW_TO_PATH[targetView]);
+  }, []);
 
   const openConversation = async (convId) => {
     stopSpeech();
@@ -572,11 +701,46 @@ function App() {
     return <DemoPayPage token={demoPayToken} />;
   }
 
-  if (authReady && !user && !guestMode) {
-    return <>
-      <WelcomeScreen onLogin={() => setAuthModal("customer-login")} onRegister={() => setAuthModal("customer-register")} onGuest={() => setGuestMode(true)} />
-      {authModal && <AuthModal key={authModal} initialMode={authModal} onClose={() => setAuthModal(null)} onSuccess={(loggedInUser) => { setUser(loggedInUser); setAuthModal(null); }} />}
-    </>;
+  if (!authReady) {
+    return (
+      <main className="grovia-login-page" aria-busy="true" aria-label="Loading Grovia">
+        <div className="login-bg" aria-hidden="true">
+          <div className="login-mesh" />
+        </div>
+        <div className="login-glass-card" style={{ textAlign: "center", maxWidth: 360 }}>
+          <div className="login-brand" style={{ marginBottom: 14 }}>
+            <div className="login-logo-badge" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+                <path
+                  d="M18 5C10.8 5 5 10.8 5 18c0 5.4 3.3 10 8 12 0-6.2 4.8-12 12.2-13.6C23 22 18.6 25.5 14 26.8c1.2.8 2.6 1.2 4 1.2 7.2 0 13-5.8 13-13C31 9.5 25.2 5 18 5Z"
+                  fill="currentColor"
+                  opacity="0.95"
+                />
+                <circle cx="23.5" cy="11.5" r="2.2" fill="#22d3ee" />
+              </svg>
+            </div>
+            <div className="login-brand-text">
+              <span className="login-wordmark">Grovia</span>
+            </div>
+          </div>
+          <p style={{ margin: 0, fontSize: 13.5, color: "#a7c9b9" }}>Verifying session...</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user && !guestMode) {
+    return (
+      <LoginPage
+        initialNotice={authNotice}
+        onSuccess={handleAuthenticated}
+        onGuest={() => {
+          setGuestMode(true);
+          setActive("Products");
+          syncBrowserUrl("/store");
+        }}
+      />
+    );
   }
 
   const renderMainContent = () => {
@@ -1123,12 +1287,7 @@ function App() {
           key={authModal}
           initialMode={authModal}
           onClose={() => setAuthModal(null)}
-          onSuccess={(loggedInUser) => {
-            setUser(loggedInUser);
-            setAuthModal(null);
-            if (loggedInUser.role === "admin") navigate("Admin");
-            else if (active === "Admin") navigate("Chat");
-          }}
+          onSuccess={handleAuthenticated}
         />
       )}
 

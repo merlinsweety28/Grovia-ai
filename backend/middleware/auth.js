@@ -12,7 +12,13 @@ function getSecret() {
     return process.env.JWT_SECRET || EPHEMERAL_SECRET;
 }
 
-export function signToken(user) {
+export function signToken(user, options = {}) {
+    const expiresIn =
+        options.rememberMe === false
+            ? "12h"
+            : options.rememberMe === true
+            ? "30d"
+            : "7d";
     return jwt.sign(
         {
             sub: user.id,
@@ -20,7 +26,7 @@ export function signToken(user) {
             role: user.role,
         },
         getSecret(),
-        { expiresIn: "7d" }
+        { expiresIn }
     );
 }
 
