@@ -472,6 +472,31 @@
   border-bottom: 0;
 }
 
+.admin-low-stock-select {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-low-stock-select:hover,
+.admin-low-stock-select:focus-visible {
+  color: var(--emerald, #16815c);
+}
+
+.admin-low-stock-select:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 .check-item label {
   display: flex;
   align-items: center;

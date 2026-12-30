@@ -37,6 +37,7 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingProductId, setLoadingProductId] = useState(null);
 
   const isAdmin = user?.role === "admin";
   const pageLimit = 15;
@@ -121,29 +122,43 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
     setEditing({ mode: "create", form: { ...EMPTY_PRODUCT, category: categories[0] || "Grains" } });
   };
 
-  const openEdit = (p) => {
+  const openEdit = async (p) => {
     setError("");
     setNotice("");
-    const pricing = getProductPricing(p);
-    setEditing({
-      mode: "edit",
-      id: p.id,
-      form: {
-        name: p.name || "",
-        category: p.category || "",
-        brand: p.brand || "",
-        original_price: pricing.hasDiscount ? pricing.originalPrice : (p.original_price ?? ""),
-        price: pricing.sellingPrice,
-        stock: p.stock ?? 0,
-        unit: p.unit || "piece",
-        image_url: p.image_url || "",
-        description: p.description || "",
-        expiry_date: p.expiry_date ? String(p.expiry_date).slice(0, 10) : "",
-        is_available: p.is_available !== false,
-        admin_rating_override: p.admin_rating_override ?? "",
-        admin_rating_note: p.admin_rating_note || "",
-      },
-    });
+    setLoadingProductId(p.id);
+    try {
+      // Dashboard summaries only include a few columns. Load the canonical product
+      // record so the shared editor is populated without blanking omitted fields.
+      const result = await apiRequest(`/api/products/${p.id}`);
+      const product = result.product;
+      if (!product || Number(product.id) !== Number(p.id)) {
+        throw new Error("The selected product could not be loaded. Refresh the dashboard and try again.");
+      }
+      const pricing = getProductPricing(product);
+      setEditing({
+        mode: "edit",
+        id: product.id,
+        form: {
+          name: product.name || "",
+          category: product.category || "",
+          brand: product.brand || "",
+          original_price: pricing.hasDiscount ? pricing.originalPrice : (product.original_price ?? ""),
+          price: pricing.sellingPrice,
+          stock: product.stock ?? 0,
+          unit: product.unit || "piece",
+          image_url: product.image_url || "",
+          description: product.description || "",
+          expiry_date: product.expiry_date ? String(product.expiry_date).slice(0, 10) : "",
+          is_available: product.is_available !== false,
+          admin_rating_override: product.admin_rating_override ?? "",
+          admin_rating_note: product.admin_rating_note || "",
+        },
+      });
+    } catch (err) {
+      setError(`Unable to open product #${p.id}: ${err.message}`);
+    } finally {
+      setLoadingProductId(null);
+    }
   };
 
   const saveProduct = async (e) => {
@@ -279,8 +294,16 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
               <ul className="simple-list">
                 {(dashboard?.lowStockList || []).map((p) => (
                   <li key={p.id}>
-                    <span>{p.name} <small className="muted-sm">({p.category})</small></span>
-                    <span className="stock-badge stock-low">{p.stock} left</span>
+                    <button
+                      type="button"
+                      className="admin-low-stock-select"
+                      onClick={() => openEdit(p)}
+                      disabled={loadingProductId === p.id}
+                      aria-label={`Edit ${p.name}, ${p.stock} in stock`}
+                    >
+                      <span>{loadingProductId === p.id ? "Loading product…" : p.name} <small className="muted-sm">({p.category})</small></span>
+                      <span className="stock-badge stock-low">{p.stock} left</span>
+                    </button>
                   </li>
                 ))}
                 {(dashboard?.lowStockList || []).length === 0 && <li className="muted-sm">All products are well stocked!</li>}
