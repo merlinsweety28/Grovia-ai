@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, calculateDiscountPercentage, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
+import CategoryDropdown from "./CategoryDropdown.jsx";
 
 const EMPTY_PRODUCT = {
   name: "",
@@ -319,10 +320,15 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             />
-            <select className="catalog-select" value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}>
-              <option value="">All Categories</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <CategoryDropdown
+              variant="filter"
+              value={categoryFilter}
+              options={categories}
+              allOptionLabel="All Categories"
+              placeholder="All Categories"
+              ariaLabel="Filter by category"
+              onChange={(nextCategory) => { setCategoryFilter(nextCategory); setPage(1); }}
+            />
             <select className="catalog-select" value={availFilter} onChange={(e) => { setAvailFilter(e.target.value); setPage(1); }}>
               <option value="">All Products</option>
               <option value="discounted">Discounted / Deals</option>
@@ -478,10 +484,17 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
                 <label className="field"><span>Product Name *</span>
                   <input className="grovia-input" required value={editing.form.name} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, name: e.target.value } })} />
                 </label>
-                <label className="field"><span>Category</span>
-                  <input className="grovia-input" list="grovia-cat-list" value={editing.form.category} onChange={(e) => setEditing({ ...editing, form: { ...editing.form, category: e.target.value } })} />
-                  <datalist id="grovia-cat-list">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-                </label>
+                <div className="field"><span>Category</span>
+                  <CategoryDropdown
+                    variant="form"
+                    value={editing.form.category}
+                    options={categories}
+                    placeholder="Select category"
+                    allowCustom
+                    ariaLabel="Product category"
+                    onChange={(nextCategory) => setEditing({ ...editing, form: { ...editing.form, category: nextCategory } })}
+                  />
+                </div>
               </div>
               {(() => {
                 const origVal = editing.form.original_price;

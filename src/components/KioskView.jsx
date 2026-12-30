@@ -2,8 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import DealsSection from "./DealsSection.jsx";
 
-export default function KioskView({ user, onOpenAuth }) {
-  const [subTab, setSubTab] = useState("shop"); // shop | deals | cart | orders
+export default function KioskView({
+  user,
+  onOpenAuth,
+  cart: sharedCart,
+  onCartChange,
+  onReloadCart,
+  onCartAdded,
+  subTab: controlledSubTab,
+  onSubTabChange,
+}) {
+  const [localSubTab, setLocalSubTab] = useState("shop"); // shop | deals | cart | orders
+  const subTab = controlledSubTab ?? localSubTab;
+  const setSubTab = onSubTabChange ?? setLocalSubTab;
   const [products, setProducts] = useState([]);
   const [spotlightDeals, setSpotlightDeals] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -11,7 +22,9 @@ export default function KioskView({ user, onOpenAuth }) {
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [cart, setCart] = useState({ items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 });
+  const [localCart, setLocalCart] = useState({ items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 });
+  const cart = sharedCart ?? localCart;
+  const setCart = onCartChange ?? setLocalCart;
   const [orders, setOrders] = useState([]);
   const [detail, setDetail] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
@@ -47,15 +60,19 @@ export default function KioskView({ user, onOpenAuth }) {
   }, [page, search, category]);
 
   const loadCart = useCallback(async () => {
+    if (onReloadCart) {
+      await onReloadCart();
+      return;
+    }
     if (!user) {
-      setCart({ items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 });
+      setLocalCart({ items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 });
       return;
     }
     try {
       const data = await apiRequest("/api/cart");
-      setCart(data);
+      setLocalCart(data);
     } catch { /* ignore */ }
-  }, [user]);
+  }, [user, onReloadCart]);
 
   const loadOrders = useCallback(async () => {
     if (!user) return;
@@ -74,7 +91,7 @@ export default function KioskView({ user, onOpenAuth }) {
   useEffect(() => { loadCart(); }, [loadCart]);
   useEffect(() => { if (subTab === "orders") loadOrders(); }, [subTab, loadOrders]);
 
-  const addToCart = async (productId) => {
+  const addToCart = async (productId, productName) => {
     if (!user) {
       onOpenAuth("customer-login");
       return;
@@ -87,7 +104,9 @@ export default function KioskView({ user, onOpenAuth }) {
         body: JSON.stringify({ product_id: productId, quantity: 1 }),
       });
       setCart(data);
-      setNotice("Added to your cart.");
+      const msg = productName ? `Added ${productName} to cart` : "Added to your cart.";
+      setNotice(msg);
+      if (onCartAdded) onCartAdded(msg);
     } catch (err) { setError(err.message); }
   };
 
@@ -165,7 +184,10 @@ export default function KioskView({ user, onOpenAuth }) {
           onOpenAuth={onOpenAuth}
           embedded
           onOpenProductDetail={openDetail}
-          onAddedToCart={(cartData) => setCart(cartData)}
+          onAddedToCart={(cartData, productName) => {
+            setCart(cartData);
+            if (onCartAdded) onCartAdded(productName ? `Added ${productName} to cart` : "Added item to cart");
+          }}
         />
       )}
 
@@ -199,7 +221,7 @@ export default function KioskView({ user, onOpenAuth }) {
                       </div>
                       <div className="btn-row-tight">
                         <button type="button" className="catalog-btn-sm" onClick={() => openDetail(d.id)}>Details</button>
-                        <button type="button" className="btn-primary-sm" disabled={d.stock <= 0} onClick={() => addToCart(d.id)}>＋ Cart</button>
+                        <button type="button" className="btn-primary-sm" disabled={d.stock <= 0} onClick={() => addToCart(d.id, d.name)}>＋ Cart</button>
                       </div>
                     </article>
                   );
@@ -256,7 +278,7 @@ export default function KioskView({ user, onOpenAuth }) {
                       </div>
                       <div className="btn-row-tight">
                         <button type="button" className="catalog-btn-sm" onClick={() => openDetail(p.id)}>Details</button>
-                        <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id)}>
+                        <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id, p.name)}>
                           ＋ Cart
                         </button>
                       </div>
@@ -399,7 +421,7 @@ export default function KioskView({ user, onOpenAuth }) {
                 )}
                 <span className="muted-sm"> / {detail.product.unit || "piece"} · Stock: {detail.product.stock}</span>
               </div>
-              <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id)}>
+              <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id, detail.product.name)}>
                 ＋ Add to Cart
               </button>
             </div>

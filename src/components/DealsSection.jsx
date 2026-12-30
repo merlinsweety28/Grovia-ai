@@ -50,7 +50,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
     loadDeals();
   }, [loadDeals]);
 
-  const addToCart = async (productId) => {
+  const addToCart = async (productId, productName) => {
     if (!user) {
       onOpenAuth("customer-login");
       return;
@@ -63,7 +63,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         body: JSON.stringify({ product_id: productId, quantity: 1 }),
       });
       setNotice("Added discounted item to your cart.");
-      if (onAddedToCart) onAddedToCart(data);
+      if (onAddedToCart) onAddedToCart(data, productName);
     } catch (err) {
       setError(err.message);
     }
@@ -200,7 +200,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
                 <footer className="product-footer">
                   <div className="btn-row-tight">
                     <button type="button" className="catalog-btn-sm" onClick={() => openDetail(p.id)}>Details</button>
-                    <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id)}>
+                    <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id, p.name)}>
                       ＋ Cart
                     </button>
                   </div>
@@ -246,7 +246,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
                   )}
                   <span className="muted-sm"> / {detail.product.unit || "piece"} · Stock: {detail.product.stock}</span>
                 </div>
-                <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id)}>
+                <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id, detail.product.name)}>
                   ＋ Add to Cart
                 </button>
               </div>

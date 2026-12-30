@@ -9,7 +9,10 @@ import SettingsModal from "./components/SettingsModal.jsx";
 import AdminDashboard from "./components/AdminDashboard.jsx";
 import KioskView from "./components/KioskView.jsx";
 import DealsSection from "./components/DealsSection.jsx";
+import CartDrawer from "./components/CartDrawer.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
+
+const EMPTY_CART = { items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 };
 
 const features = [
   { key: "Shopping Lists", icon: "▤", title: "Smart shopping list", desc: "Organize your weekly grocery essentials intelligently.", tag: "SHOP SMART" },
@@ -45,8 +48,16 @@ function App() {
     catch { return "dark"; }
   });
 
-  // Views: Chat | Products | Admin | Shopping Lists | Budget Planner | Meal Planner | Pantry Management
+  // Views: Chat | Products | Deals | Admin | Shopping Lists | Budget Planner | Meal Planner | Pantry Management
   const [active, setActive] = useState("Chat");
+  const [kioskTab, setKioskTab] = useState("shop");
+
+  // Shared shopping cart state (backed by existing /api/cart endpoints & Neon PostgreSQL)
+  const [cart, setCart] = useState(EMPTY_CART);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [cartBusyId, setCartBusyId] = useState(null);
+  const [cartToast, setCartToast] = useState("");
+  const toastTimerRef = useRef(null);
 
   // Chat state (persisted in Neon PostgreSQL)
   const [conversations, setConversations] = useState([]);
@@ -93,6 +104,73 @@ function App() {
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
+  const showCartToast = useCallback((message) => {
+    setCartToast(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setCartToast(""), 2800);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const loadCart = useCallback(async () => {
+    if (!user) {
+      setCart(EMPTY_CART);
+      return;
+    }
+    try {
+      const data = await apiRequest("/api/cart");
+      setCart(data);
+    } catch { /* ignore */ }
+  }, [user]);
+
+  useEffect(() => { loadCart(); }, [loadCart]);
+
+  const handleCartUpdateQty = useCallback(async (productId, quantity) => {
+    if (!user) {
+      setAuthModal("customer-login");
+      return;
+    }
+    setCartBusyId(productId);
+    try {
+      const data = await apiRequest(`/api/cart/${productId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ quantity }),
+      });
+      setCart(data);
+    } catch (err) {
+      showCartToast(err.message || "Unable to update cart.");
+    } finally {
+      setCartBusyId(null);
+    }
+  }, [user, showCartToast]);
+
+  const handleCartRemoveItem = useCallback(async (productId) => {
+    if (!user) {
+      setAuthModal("customer-login");
+      return;
+    }
+    setCartBusyId(productId);
+    try {
+      const data = await apiRequest(`/api/cart/${productId}`, {
+        method: "DELETE",
+      });
+      setCart(data);
+      showCartToast("Removed item from cart.");
+    } catch (err) {
+      showCartToast(err.message || "Unable to remove item.");
+    } finally {
+      setCartBusyId(null);
+    }
+  }, [user, showCartToast]);
+
+  const handleViewFullCart = useCallback(() => {
+    setCartDrawerOpen(false);
+    setKioskTab("cart");
+    setActive("Products");
+  }, []);
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, aiStatus]);
@@ -111,6 +189,8 @@ function App() {
     setConversations([]);
     setCurrentConvId(null);
     setMessages([]);
+    setCart(EMPTY_CART);
+    setCartDrawerOpen(false);
     setSettingsOpen(false);
     setActive("Chat");
   };
@@ -308,10 +388,30 @@ function App() {
 
   const renderMainContent = () => {
     if (active === "Products") {
-      return <KioskView user={user} onOpenAuth={(m) => setAuthModal(m)} />;
+      return (
+        <KioskView
+          user={user}
+          onOpenAuth={(m) => setAuthModal(m)}
+          cart={cart}
+          onCartChange={setCart}
+          onReloadCart={loadCart}
+          onCartAdded={showCartToast}
+          subTab={kioskTab}
+          onSubTabChange={setKioskTab}
+        />
+      );
     }
     if (active === "Deals") {
-      return <DealsSection user={user} onOpenAuth={(m) => setAuthModal(m)} />;
+      return (
+        <DealsSection
+          user={user}
+          onOpenAuth={(m) => setAuthModal(m)}
+          onAddedToCart={(cartData, productName) => {
+            setCart(cartData);
+            showCartToast(productName ? `Added ${productName} to cart` : "Added item to cart");
+          }}
+        />
+      );
     }
     if (active === "Admin") {
       return (
@@ -632,6 +732,28 @@ function App() {
           onOpenAuth={(m) => setAuthModal(m)}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+
+      {(active === "Products" || active === "Deals") && (
+        <CartDrawer
+          user={user}
+          cart={cart}
+          open={cartDrawerOpen}
+          onToggle={() => setCartDrawerOpen((v) => !v)}
+          onClose={() => setCartDrawerOpen(false)}
+          onUpdateQty={handleCartUpdateQty}
+          onRemoveItem={handleCartRemoveItem}
+          onViewCart={handleViewFullCart}
+          onOpenAuth={(m) => setAuthModal(m)}
+          busyId={cartBusyId}
+        />
+      )}
+
+      {cartToast && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <span className="cart-toast-check" aria-hidden="true">✓</span>
+          <span>{cartToast}</span>
+        </div>
       )}
     </div>
   );
