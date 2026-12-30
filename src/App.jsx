@@ -3,22 +3,57 @@ import "./App.css";
 import "./theme.css";
 import "./grovia-features.css";
 import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, setStoredToken } from "./lib/api.js";
+import AnimatedBackground from "./components/AnimatedBackground.jsx";
+import ProductImage from "./components/ProductImage.jsx";
 import MarkdownView from "./components/MarkdownView.jsx";
 import AuthModal from "./components/AuthModal.jsx";
 import SettingsModal from "./components/SettingsModal.jsx";
 import AdminDashboard from "./components/AdminDashboard.jsx";
 import KioskView from "./components/KioskView.jsx";
 import DealsSection from "./components/DealsSection.jsx";
+import CombosView from "./components/CombosView.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
+import {
+  IconArrowUpRight,
+  IconBox,
+  IconCart,
+  IconChat,
+  IconCheck,
+  IconClock,
+  IconClose,
+  IconCopy,
+  IconDownload,
+  IconEdit,
+  IconGrid,
+  IconLayers,
+  IconLeaf,
+  IconList,
+  IconMenu,
+  IconMoon,
+  IconPackage,
+  IconPlus,
+  IconRefresh,
+  IconSend,
+  IconSettings,
+  IconShield,
+  IconSparkle,
+  IconSun,
+  IconTag,
+  IconThumbDown,
+  IconThumbUp,
+  IconTrash,
+  IconVolume,
+  IconWallet,
+} from "./components/Icons.jsx";
 
 const EMPTY_CART = { items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 };
 
 const features = [
-  { key: "Shopping Lists", icon: "▤", title: "Smart shopping list", desc: "Organize your weekly grocery essentials intelligently.", tag: "SHOP SMART" },
-  { key: "Budget Planner", icon: "₹", title: "Smart budget", desc: "Plan grocery expenses and stay on top of spending.", tag: "SPEND WELL" },
-  { key: "Meal Planner", icon: "✳", title: "Healthy meal planner", desc: "Find balanced meals for every day of the week.", tag: "EAT WELL" },
-  { key: "Pantry Management", icon: "◫", title: "Pantry management", desc: "Keep track of what you have and reduce food waste.", tag: "WASTE LESS" },
+  { key: "Shopping Lists", icon: IconList, title: "Smart shopping list", desc: "Organize your weekly grocery essentials intelligently.", tag: "SHOP SMART" },
+  { key: "Budget Planner", icon: IconWallet, title: "Smart budget", desc: "Plan grocery expenses and stay on top of spending.", tag: "SPEND WELL" },
+  { key: "Meal Planner", icon: IconLeaf, title: "Healthy meal planner", desc: "Find balanced meals for every day of the week.", tag: "EAT WELL" },
+  { key: "Pantry Management", icon: IconBox, title: "Pantry management", desc: "Keep track of what you have and reduce food waste.", tag: "WASTE LESS" },
 ];
 
 const suggestions = [
@@ -29,28 +64,50 @@ const suggestions = [
   "Which products are currently low in stock?",
 ];
 
+const PAGE_LABELS = {
+  Chat: { title: "AI Assistant", sub: "Smart grocery chat grounded in live stock" },
+  Products: { title: "Products", sub: "Explore 5,000+ fresh groceries" },
+  Deals: { title: "Deals", sub: "Live discounts & limited-time offers" },
+  Combos: { title: "Combos", sub: "Curated bundles from in-stock items" },
+  "Shopping Cart": { title: "Shopping Cart", sub: "Review items and check out" },
+  Orders: { title: "Orders", sub: "Track your purchase history" },
+  Admin: { title: "Admin Portal", sub: "Manage catalog, orders & reviews" },
+  "Shopping Lists": { title: "Shopping Lists", sub: "Organize weekly essentials" },
+  "Budget Planner": { title: "Budget Planner", sub: "Stay on top of monthly spending" },
+  "Meal Planner": { title: "Meal Planner", sub: "AI-curated weekly nutrition" },
+  "Pantry Management": { title: "Pantry", sub: "Track home inventory & expiry" },
+};
+
 function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
-      <span>g</span>
-      <i />
+      <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
+        <path
+          d="M18 5C10.8 5 5 10.8 5 18c0 5.4 3.3 10 8 12 0-6.2 4.8-12 12.2-13.6C23 22 18.6 25.5 14 26.8c1.2.8 2.6 1.2 4 1.2 7.2 0 13-5.8 13-13C31 9.5 25.2 5 18 5Z"
+          fill="currentColor"
+          opacity="0.92"
+        />
+        <circle cx="23.5" cy="11.5" r="2.1" fill="#22d3ee" />
+      </svg>
     </span>
   );
 }
 
 function App() {
   const [user, setUser] = useState(null);
-  const [authModal, setAuthModal] = useState(null); // null | 'customer-login' | 'customer-register' | 'admin-login'
+  const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [theme, setTheme] = useState(() => {
     try { return localStorage.getItem("grovia-theme") === "light" ? "light" : "dark"; }
     catch { return "dark"; }
   });
 
-  // Views: Chat | Products | Deals | Admin | Shopping Lists | Budget Planner | Meal Planner | Pantry Management
+  // Views: Chat | Products | Deals | Combos | Shopping Cart | Orders | Admin | Shopping Lists | Budget Planner | Meal Planner | Pantry Management
   const [active, setActive] = useState("Chat");
-  const [kioskTab, setKioskTab] = useState("shop");
 
   // Shared shopping cart state (backed by existing /api/cart endpoints & Neon PostgreSQL)
   const [cart, setCart] = useState(EMPTY_CART);
@@ -68,17 +125,25 @@ function App() {
   const [aiStatus, setAiStatus] = useState("");
   const [speakingId, setSpeakingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
-  const [aiHealth, setAiHealth] = useState({ aiConfigured: false, aiModel: null });
+  const [aiHealth, setAiHealth] = useState({ online: null, aiConfigured: false, aiModel: null });
   const endRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = theme;
+    document.documentElement.dataset.theme = theme;
     try { localStorage.setItem("grovia-theme", theme); } catch { /* ignore */ }
   }, [theme]);
 
-  useEffect(() => {
-    apiRequest("/api/health").then((d) => setAiHealth({ aiConfigured: Boolean(d.aiConfigured), aiModel: d.aiModel || null })).catch(() => {});
+  const checkHealth = useCallback(async () => {
+    try {
+      const d = await apiRequest("/api/health");
+      setAiHealth({ online: true, aiConfigured: Boolean(d.aiConfigured), aiModel: d.aiModel || null });
+    } catch {
+      setAiHealth({ online: false, aiConfigured: false, aiModel: null });
+    }
   }, []);
+
+  useEffect(() => { checkHealth(); }, [checkHealth]);
 
   // Restore session if token exists
   useEffect(() => {
@@ -127,6 +192,34 @@ function App() {
 
   useEffect(() => { loadCart(); }, [loadCart]);
 
+  // Cmd/Ctrl+K shortcut for New Chat
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCurrentConvId(null);
+        setMessages([]);
+        setInput("");
+        setActive("Chat");
+        setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshKey((k) => k + 1);
+    await Promise.allSettled([checkHealth(), loadCart(), loadConversations()]);
+    setTimeout(() => setRefreshing(false), 550);
+  }, [checkHealth, loadCart, loadConversations]);
+
+  const navigate = useCallback((view) => {
+    setActive(view);
+    setMobileNavOpen(false);
+  }, []);
+
   const handleCartUpdateQty = useCallback(async (productId, quantity) => {
     if (!user) {
       setAuthModal("customer-login");
@@ -167,9 +260,8 @@ function App() {
 
   const handleViewFullCart = useCallback(() => {
     setCartDrawerOpen(false);
-    setKioskTab("cart");
-    setActive("Products");
-  }, []);
+    navigate("Shopping Cart");
+  }, [navigate]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -192,18 +284,18 @@ function App() {
     setCart(EMPTY_CART);
     setCartDrawerOpen(false);
     setSettingsOpen(false);
-    setActive("Chat");
+    navigate("Chat");
   };
 
   const openConversation = async (convId) => {
     stopSpeech();
-    setActive("Chat");
+    navigate("Chat");
     try {
       const data = await apiRequest(`/api/chats/${convId}`);
       setCurrentConvId(convId);
       setMessages(data.messages || []);
     } catch (err) {
-      alert(err.message);
+      showCartToast(err.message || "Unable to load conversation.");
     }
   };
 
@@ -217,7 +309,7 @@ function App() {
         body: JSON.stringify({ title: next.trim() }),
       });
       loadConversations();
-    } catch (err) { alert(err.message); }
+    } catch (err) { showCartToast(err.message); }
   };
 
   const deleteConversation = async (conv, e) => {
@@ -230,7 +322,7 @@ function App() {
         setMessages([]);
       }
       loadConversations();
-    } catch (err) { alert(err.message); }
+    } catch (err) { showCartToast(err.message); }
   };
 
   const newChat = () => {
@@ -239,7 +331,7 @@ function App() {
     setMessages([]);
     setInput("");
     setAiStatus("");
-    setActive("Chat");
+    navigate("Chat");
   };
 
   const sendMessage = async (text, opts = {}) => {
@@ -252,7 +344,7 @@ function App() {
       return;
     }
 
-    setActive("Chat");
+    navigate("Chat");
     setInput("");
     setStreaming(true);
     setAiStatus("Understanding your request...");
@@ -386,8 +478,14 @@ function App() {
     if (prevUser) sendMessage(prevUser.content, { regenerate: true });
   };
 
+  const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
+  const pageMeta = PAGE_LABELS[active] || { title: active, sub: "Grovia Workspace" };
+  const cartCount = Number(cart?.item_count || 0);
+
   const renderMainContent = () => {
-    if (active === "Products") {
+    if (active === "Products" || active === "Shopping Cart" || active === "Orders") {
+      const tabMap = { Products: "shop", "Shopping Cart": "cart", Orders: "orders" };
+      const reverseMap = { shop: "Products", deals: "Deals", cart: "Shopping Cart", orders: "Orders" };
       return (
         <KioskView
           user={user}
@@ -396,8 +494,9 @@ function App() {
           onCartChange={setCart}
           onReloadCart={loadCart}
           onCartAdded={showCartToast}
-          subTab={kioskTab}
-          onSubTabChange={setKioskTab}
+          subTab={tabMap[active] || "shop"}
+          onSubTabChange={(nextTab) => navigate(reverseMap[nextTab] || "Products")}
+          refreshKey={refreshKey}
         />
       );
     }
@@ -406,10 +505,22 @@ function App() {
         <DealsSection
           user={user}
           onOpenAuth={(m) => setAuthModal(m)}
+          refreshKey={refreshKey}
           onAddedToCart={(cartData, productName) => {
             setCart(cartData);
             showCartToast(productName ? `Added ${productName} to cart` : "Added item to cart");
           }}
+        />
+      );
+    }
+    if (active === "Combos") {
+      return (
+        <CombosView
+          user={user}
+          onOpenAuth={(m) => setAuthModal(m)}
+          onCartChange={setCart}
+          onCartAdded={showCartToast}
+          refreshKey={refreshKey}
         />
       );
     }
@@ -437,34 +548,63 @@ function App() {
 
     if (messages.length === 0) {
       return (
-        <div className="welcome-wrap">
-          <div className="eyebrow"><span className="spark">✦</span> GROVIA AI <i /> YOUR SMART GROCERY ASSISTANT</div>
-          <div className="hero-mark"><BrandMark /><span className="orbit orbit-one" /><span className="orbit orbit-two" /></div>
-          <h1>Your Smart Grocery<br /><em>Assistant</em></h1>
-          <p className="intro">
-            Plan smarter, shop better and make everyday grocery<br className="desktop-break" /> decisions effortlessly.
-          </p>
-          <div className="feature-grid">
-            {features.map((feature, i) => (
-              <button
-                className="feature-card"
-                key={feature.title}
-                onClick={() => setActive(feature.key)}
-              >
-                <div className={`feature-icon icon-${i}`}>{feature.icon}</div>
-                <span className="feature-tag">{feature.tag}</span>
-                <h2>{feature.title}</h2>
-                <p>{feature.desc}</p>
-                <span className="card-arrow">↗</span>
-              </button>
-            ))}
+        <div className="welcome-wrap page-enter">
+          <div className="eyebrow">
+            <IconSparkle size={12} className="spark" /> GROVIA AI <i /> NEXT-GEN GROCERY COMMERCE
           </div>
+          <div className="hero-mark">
+            <BrandMark />
+            <span className="orbit orbit-one" />
+            <span className="orbit orbit-two" />
+          </div>
+          <h1>
+            Your Smart Grocery<br />
+            <em>Assistant</em>
+          </h1>
+          <p className="intro">
+            Discover fresh groceries, compare live prices, unlock curated combos,<br className="desktop-break" /> and manage meals &amp; budgets effortlessly.
+          </p>
+
+          <div className="hero-quick-links">
+            <button type="button" className="hero-cta-primary" onClick={() => navigate("Products")}>
+              <IconGrid size={16} /> Explore 5,000+ Products
+            </button>
+            <button type="button" className="hero-cta-ghost" onClick={() => navigate("Deals")}>
+              <IconTag size={16} /> View Live Deals
+            </button>
+            <button type="button" className="hero-cta-ghost" onClick={() => navigate("Combos")}>
+              <IconLayers size={16} /> Smart Combos
+            </button>
+          </div>
+
+          <div className="feature-grid">
+            {features.map((feature, i) => {
+              const Icon = feature.icon;
+              return (
+                <button
+                  className="feature-card"
+                  key={feature.title}
+                  onClick={() => navigate(feature.key)}
+                >
+                  <div className={`feature-icon icon-${i}`}>
+                    <Icon size={18} />
+                  </div>
+                  <span className="feature-tag">{feature.tag}</span>
+                  <h2>{feature.title}</h2>
+                  <p>{feature.desc}</p>
+                  <span className="card-arrow"><IconArrowUpRight size={15} /></span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="suggestion-row">
             <span className="suggestion-label">TRY ASKING</span>
             <div className="chips">
               {suggestions.map((s) => (
                 <button key={s} className="chip" onClick={() => sendMessage(s)}>
-                  {s}<span>↗</span>
+                  {s}
+                  <IconArrowUpRight size={13} />
                 </button>
               ))}
             </div>
@@ -474,7 +614,7 @@ function App() {
     }
 
     return (
-      <div className="messages">
+      <div className="messages page-enter">
         {messages.map((message, idx) => (
           <div key={message.id || idx} className={`message ${message.sender === "assistant" || message.sender === "bot" ? "bot" : "user"}`}>
             {(message.sender === "assistant" || message.sender === "bot") && (
@@ -502,19 +642,20 @@ function App() {
                             key={p.id}
                             type="button"
                             className="chat-prod-chip"
-                            onClick={() => setActive(pricing.hasDiscount ? "Deals" : "Products")}
+                            onClick={() => navigate(pricing.hasDiscount ? "Deals" : "Products")}
                           >
-                            <div className="btn-row-tight">
-                              <b>{p.name}</b>
+                            <div className="chat-prod-thumb">
+                              <ProductImage product={p} alt={p.name} />
                               {pricing.hasDiscount && (
                                 <span className="discount-badge discount-badge-xs">{formatDiscountLabel(pricing.discountPercentage)}</span>
                               )}
                             </div>
-                            <span>
+                            <b className="chat-prod-name">{p.name}</b>
+                            <span className="price-inline">
                               <span className="md-price">{formatPrice(pricing.sellingPrice)}</span>
                               {pricing.hasDiscount && <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>}
                             </span>
-                            <small>{p.category} · Stock {p.stock}</small>
+                            <small>{p.category} · {p.stock > 0 ? `${p.stock} left` : "Out"}</small>
                           </button>
                         );
                       })}
@@ -523,32 +664,34 @@ function App() {
                   {message.content && (
                     <div className="msg-actions">
                       <button type="button" onClick={() => copyMessage(message)} title="Copy response">
-                        {copiedId === message.id ? "✓ Copied" : "⧉ Copy"}
+                        {copiedId === message.id ? <><IconCheck size={13} /> Copied</> : <><IconCopy size={13} /> Copy</>}
                       </button>
                       <button type="button" onClick={() => speakMessage(message)} title={speakingId === message.id ? "Stop audio" : "Listen"}>
-                        {speakingId === message.id ? "■ Stop" : "🔊 Listen"}
+                        <IconVolume size={13} /> {speakingId === message.id ? "Stop" : "Listen"}
                       </button>
                       <button type="button" onClick={() => downloadMessage(message)} title="Download as text">
-                        ↓ Download
+                        <IconDownload size={13} /> Download
                       </button>
                       <button type="button" onClick={() => regenerateFrom(idx)} disabled={streaming} title="Regenerate response">
-                        ↻ Regenerate
+                        <IconRefresh size={13} /> Regenerate
                       </button>
                       <button
                         type="button"
                         className={message.feedback === 1 ? "fb-active" : ""}
                         onClick={() => submitFeedback(message, 1)}
                         title="Helpful"
+                        aria-label="Mark helpful"
                       >
-                        👍
+                        <IconThumbUp size={13} />
                       </button>
                       <button
                         type="button"
                         className={message.feedback === -1 ? "fb-active" : ""}
                         onClick={() => submitFeedback(message, -1)}
                         title="Not helpful"
+                        aria-label="Mark not helpful"
                       >
-                        👎
+                        <IconThumbDown size={13} />
                       </button>
                     </div>
                   )}
@@ -567,48 +710,80 @@ function App() {
     );
   };
 
+  const primaryNav = [
+    { key: "Chat", label: "Chat", icon: IconChat },
+    { key: "Products", label: "Products", icon: IconGrid },
+    { key: "Deals", label: "Deals", icon: IconTag },
+    { key: "Combos", label: "Combos", icon: IconLayers },
+    { key: "Shopping Cart", label: "Shopping Cart", icon: IconCart, badge: cartCount > 0 ? cartCount : null },
+    { key: "Orders", label: "Orders", icon: IconPackage },
+  ];
+
   return (
     <div className={`app theme-${theme}`}>
-      <aside className="sidebar">
-        <button className="brand lockup" onClick={newChat} aria-label="Grovia home">
-          <BrandMark />
-          <span className="brand-copy"><b>grovia</b><small>SMART GROCERY OS</small></span>
-        </button>
+      <AnimatedBackground />
 
-        <button className="new-chat" onClick={newChat}>
-          <span>＋</span> New chat <kbd>⌘ K</kbd>
-        </button>
+      <div
+        className={`sidebar-backdrop ${mobileNavOpen ? "is-open" : ""}`}
+        onClick={() => setMobileNavOpen(false)}
+        aria-hidden={!mobileNavOpen}
+      />
 
-        {/* Simplified sidebar: ONLY Chat and Products (plus Admin portal) */}
-        <div className="nav-group">
-          <div className="side-heading">WORKSPACE</div>
-          <button
-            className={`nav-item ${active === "Chat" ? "selected" : ""}`}
-            onClick={() => setActive("Chat")}
-          >
-            <span className="nav-icon">⌂</span>Chat
+      <aside className={`sidebar ${mobileNavOpen ? "is-open" : ""}`}>
+        <div className="sidebar-brand-row">
+          <button className="brand lockup" onClick={newChat} aria-label="Grovia home">
+            <BrandMark />
+            <span className="brand-copy">
+              <b>grovia</b>
+              <small>SMART GROCERY OS</small>
+            </span>
           </button>
           <button
-            className={`nav-item ${active === "Products" ? "selected" : ""}`}
-            onClick={() => setActive("Products")}
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation"
           >
-            <span className="nav-icon">⊞</span>Products
-          </button>
-          <button
-            className={`nav-item ${active === "Deals" ? "selected" : ""}`}
-            onClick={() => setActive("Deals")}
-          >
-            <span className="nav-icon">％</span>Deals &amp; Discounts
-          </button>
-          <button
-            className={`nav-item ${active === "Admin" ? "selected" : ""}`}
-            onClick={() => (user?.role === "admin" ? setActive("Admin") : setAuthModal("admin-login"))}
-          >
-            <span className="nav-icon">🛡</span>Admin
+            <IconClose size={18} />
           </button>
         </div>
 
-        {/* Persistent Recent Chats from Neon PostgreSQL */}
+        <button className="new-chat" onClick={newChat}>
+          <IconPlus size={16} />
+          <span>New Chat</span>
+          <kbd>⌘K</kbd>
+        </button>
+
+        <nav className="nav-group" aria-label="Primary navigation">
+          <div className="side-heading">NAVIGATION</div>
+          {primaryNav.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                className={`nav-item ${active === item.key ? "selected" : ""}`}
+                onClick={() => navigate(item.key)}
+              >
+                <span className="nav-icon"><Icon size={17} /></span>
+                <span className="nav-label">{item.label}</span>
+                {item.badge !== undefined && item.badge !== null && (
+                  <span className="nav-count">{item.badge > 99 ? "99+" : item.badge}</span>
+                )}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            className={`nav-item ${active === "Admin" ? "selected" : ""}`}
+            onClick={() => (user?.role === "admin" ? navigate("Admin") : setAuthModal("admin-login"))}
+          >
+            <span className="nav-icon"><IconShield size={17} /></span>
+            <span className="nav-label">Admin Portal</span>
+          </button>
+        </nav>
+
         <div className="nav-group recent">
           <div className="side-heading">RECENT CHATS</div>
           {!user && <div className="recent-empty">Sign in to sync chat history</div>}
@@ -616,28 +791,53 @@ function App() {
           {conversations.map((conv) => (
             <div key={conv.id} className={`recent-row ${currentConvId === conv.id && active === "Chat" ? "selected" : ""}`}>
               <button className="nav-item recent-item" onClick={() => openConversation(conv.id)} title={conv.title}>
-                <span className="nav-icon">◷</span>
+                <span className="nav-icon"><IconClock size={14} /></span>
                 <span className="recent-title">{conv.title}</span>
               </button>
-              <button className="recent-act" onClick={(e) => renameConversation(conv, e)} title="Rename chat" aria-label="Rename chat">✎</button>
-              <button className="recent-act" onClick={(e) => deleteConversation(conv, e)} title="Delete chat" aria-label="Delete chat">✕</button>
+              <button className="recent-act" onClick={(e) => renameConversation(conv, e)} title="Rename chat" aria-label="Rename chat">
+                <IconEdit size={13} />
+              </button>
+              <button className="recent-act" onClick={(e) => deleteConversation(conv, e)} title="Delete chat" aria-label="Delete chat">
+                <IconTrash size={13} />
+              </button>
             </div>
           ))}
         </div>
 
         <div className="sidebar-footer">
-          <button className="nav-item" onClick={() => setSettingsOpen(true)}>
-            <span className="nav-icon">⚙</span>Settings
-          </button>
+          <div className="sidebar-utility-row">
+            <button type="button" className="nav-item" onClick={() => { setSettingsOpen(true); setMobileNavOpen(false); }}>
+              <span className="nav-icon"><IconSettings size={17} /></span>
+              <span className="nav-label">Settings</span>
+            </button>
+            <button
+              type="button"
+              className="sidebar-theme-btn"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              aria-pressed={theme === "light"}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            >
+              <span key={theme} className="theme-symbol">
+                {theme === "dark" ? <IconSun size={16} /> : <IconMoon size={16} />}
+              </span>
+            </button>
+          </div>
+
           <div
             className="profile"
             role="button"
             tabIndex={0}
             onClick={() => (user ? setSettingsOpen(true) : setAuthModal("customer-login"))}
-            onKeyDown={(e) => { if (e.key === "Enter") user ? setSettingsOpen(true) : setAuthModal("customer-login"); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                if (user) setSettingsOpen(true);
+                else setAuthModal("customer-login");
+              }
+            }}
           >
             <div className="avatar">{user ? (user.full_name || user.username)[0].toUpperCase() : "G"}</div>
-            <div>
+            <div className="profile-meta">
               <b>{user ? user.full_name || user.username : "Sign in"}</b>
               <small>{user ? `${user.role} account` : "Customer / Admin"}</small>
             </div>
@@ -648,33 +848,106 @@ function App() {
 
       <main className="main">
         <header className="topbar">
-          <div className="mobile-brand"><BrandMark /><b>grovia</b></div>
-          <div className="crumb"><span>Workspace</span><i>/</i><b>{active}</b></div>
-          <div className="top-actions">
+          <div className="topbar-left">
             <button
               type="button"
-              className={`catalog-nav-pill ${active === "Products" ? "active" : ""}`}
-              onClick={() => setActive(active === "Products" ? "Chat" : "Products")}
+              className="topbar-icon-btn mobile-menu-btn"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
             >
-              {active === "Products" ? "Chat" : "Kiosk Shop"}
+              <IconMenu size={19} />
             </button>
-            <span className="online">
-              <i /> {aiHealth.aiConfigured ? "AI online" : "DB live"}
+            <div className="page-heading">
+              <div className="page-title-row">
+                <b>{pageMeta.title}</b>
+                <span className="page-crumb-sep">/</span>
+                <span className="page-sub">{pageMeta.sub}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="top-actions">
+            <span className={`online ${aiHealth.online === false ? "is-offline" : ""}`} title="Grovia live backend status">
+              <i />
+              <span className="online-label">
+                {aiHealth.online === false
+                  ? "Offline"
+                  : aiHealth.aiConfigured
+                  ? "Grovia AI Online"
+                  : "Grovia Online"}
+              </span>
             </span>
+
             <button
+              type="button"
+              className={`topbar-icon-btn ${refreshing ? "is-spinning" : ""}`}
+              onClick={handleRefresh}
+              aria-label="Refresh live data"
+              title="Refresh live data"
+            >
+              <IconRefresh size={16} />
+            </button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn hide-xs"
+              onClick={() => navigate("Products")}
+              aria-label="Browse Products"
+              title="Browse Products"
+            >
+              <IconGrid size={16} />
+            </button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn hide-xs"
+              onClick={() => navigate("Deals")}
+              aria-label="View Deals"
+              title="View Deals"
+            >
+              <IconTag size={16} />
+            </button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn topbar-cart-btn"
+              onClick={() => navigate("Shopping Cart")}
+              aria-label={`Open Shopping Cart (${cartCount} items)`}
+              title="Shopping Cart"
+            >
+              <IconCart size={16} />
+              {cartCount > 0 && <span className="topbar-badge">{cartCount > 99 ? "99+" : cartCount}</span>}
+            </button>
+
+            <button
+              type="button"
               className="theme-toggle"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              onClick={toggleTheme}
               aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
               aria-pressed={theme === "light"}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             >
-              <span key={theme} className="theme-symbol" aria-hidden="true">{theme === "dark" ? "☾" : "☼"}</span>
+              <span key={theme} className="theme-symbol" aria-hidden="true">
+                {theme === "dark" ? <IconSun size={16} /> : <IconMoon size={16} />}
+              </span>
             </button>
-            <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label="Settings">⚙</button>
+
+            <button
+              type="button"
+              className="topbar-icon-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <IconSettings size={16} />
+            </button>
           </div>
         </header>
 
         <section className={`content ${(messages.length > 0 && active === "Chat") || active !== "Chat" ? "chat-mode" : ""}`}>
-          {renderMainContent()}
+          <div key={active} className="view-transition">
+            {renderMainContent()}
+          </div>
         </section>
 
         {active === "Chat" && (
@@ -684,7 +957,7 @@ function App() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !streaming) sendMessage(input); }}
-                placeholder={user ? "Ask Grovia anything about groceries, budgets, or meals..." : "Sign in to chat with Grovia AI..."}
+                placeholder={user ? "Ask Grovia anything about groceries, deals, budgets, or meals..." : "Sign in to chat with Grovia AI..."}
                 aria-label="Message Grovia"
               />
               <div className="composer-tools">
@@ -694,12 +967,12 @@ function App() {
                   onClick={() => sendMessage(input)}
                   aria-label="Send message"
                 >
-                  {streaming ? "…" : "↗"}
+                  {streaming ? "…" : <IconSend size={17} />}
                 </button>
               </div>
             </div>
             <p className="composer-note">
-              <span>✦</span>{" "}
+              <IconSparkle size={11} className="spark" />{" "}
               {aiHealth.aiConfigured
                 ? "Responses are grounded in your live Neon PostgreSQL product catalog."
                 : "Connected to live Neon PostgreSQL catalog. Add AI_API_KEY in backend/.env to enable LLM generation."}
@@ -716,8 +989,8 @@ function App() {
           onSuccess={(loggedInUser) => {
             setUser(loggedInUser);
             setAuthModal(null);
-            if (loggedInUser.role === "admin") setActive("Admin");
-            else if (active === "Admin") setActive("Chat");
+            if (loggedInUser.role === "admin") navigate("Admin");
+            else if (active === "Admin") navigate("Chat");
           }}
         />
       )}
@@ -726,7 +999,7 @@ function App() {
         <SettingsModal
           user={user}
           theme={theme}
-          onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+          onToggleTheme={toggleTheme}
           onUserUpdate={setUser}
           onLogout={handleLogout}
           onOpenAuth={(m) => setAuthModal(m)}
@@ -734,7 +1007,7 @@ function App() {
         />
       )}
 
-      {(active === "Products" || active === "Deals") && (
+      {(active === "Products" || active === "Deals" || active === "Combos") && (
         <CartDrawer
           user={user}
           cart={cart}
@@ -751,7 +1024,7 @@ function App() {
 
       {cartToast && (
         <div className="cart-toast" role="status" aria-live="polite">
-          <span className="cart-toast-check" aria-hidden="true">✓</span>
+          <span className="cart-toast-check" aria-hidden="true"><IconCheck size={14} /></span>
           <span>{cartToast}</span>
         </div>
       )}

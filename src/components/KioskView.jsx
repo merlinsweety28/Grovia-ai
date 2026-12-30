@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import DealsSection from "./DealsSection.jsx";
+import ProductImage from "./ProductImage.jsx";
+import {
+  IconCart,
+  IconCheck,
+  IconClose,
+  IconPackage,
+  IconSearch,
+  IconSparkle,
+  IconStar,
+  IconTrash,
+} from "./Icons.jsx";
 
 export default function KioskView({
   user,
@@ -11,8 +22,9 @@ export default function KioskView({
   onCartAdded,
   subTab: controlledSubTab,
   onSubTabChange,
+  refreshKey = 0,
 }) {
-  const [localSubTab, setLocalSubTab] = useState("shop"); // shop | deals | cart | orders
+  const [localSubTab, setLocalSubTab] = useState("shop");
   const subTab = controlledSubTab ?? localSubTab;
   const setSubTab = onSubTabChange ?? setLocalSubTab;
   const [products, setProducts] = useState([]);
@@ -20,6 +32,7 @@ export default function KioskView({
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
+  const [sort, setSort] = useState("id_asc");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [localCart, setLocalCart] = useState({ items: [], subtotal: 0, discount_total: 0, total: 0, item_count: 0 });
@@ -34,6 +47,7 @@ export default function KioskView({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [addedId, setAddedId] = useState(null);
 
   const pageLimit = 12;
   const totalPages = Math.max(1, Math.ceil(total / pageLimit));
@@ -46,6 +60,7 @@ export default function KioskView({
         page: String(page),
         limit: String(pageLimit),
         availability: "available",
+        sort,
       });
       if (search.trim()) params.set("search", search.trim());
       if (category) params.set("category", category);
@@ -57,7 +72,7 @@ export default function KioskView({
     } finally {
       setLoading(false);
     }
-  }, [page, search, category]);
+  }, [page, search, category, sort]);
 
   const loadCart = useCallback(async () => {
     if (onReloadCart) {
@@ -85,11 +100,11 @@ export default function KioskView({
   useEffect(() => {
     apiRequest("/api/categories").then((d) => setCategories(d.categories || [])).catch(() => {});
     apiRequest("/api/deals?limit=4&sort=discount_desc").then((d) => setSpotlightDeals(d.products || [])).catch(() => {});
-  }, []);
+  }, [refreshKey]);
 
-  useEffect(() => { loadProducts(); }, [loadProducts]);
-  useEffect(() => { loadCart(); }, [loadCart]);
-  useEffect(() => { if (subTab === "orders") loadOrders(); }, [subTab, loadOrders]);
+  useEffect(() => { loadProducts(); }, [loadProducts, refreshKey]);
+  useEffect(() => { loadCart(); }, [loadCart, refreshKey]);
+  useEffect(() => { if (subTab === "orders") loadOrders(); }, [subTab, loadOrders, refreshKey]);
 
   const addToCart = async (productId, productName) => {
     if (!user) {
@@ -104,6 +119,8 @@ export default function KioskView({
         body: JSON.stringify({ product_id: productId, quantity: 1 }),
       });
       setCart(data);
+      setAddedId(productId);
+      setTimeout(() => setAddedId((prev) => (prev === productId ? null : prev)), 1500);
       const msg = productName ? `Added ${productName} to cart` : "Added to your cart.";
       setNotice(msg);
       if (onCartAdded) onCartAdded(msg);
@@ -116,6 +133,13 @@ export default function KioskView({
         method: "PATCH",
         body: JSON.stringify({ quantity }),
       });
+      setCart(data);
+    } catch (err) { setError(err.message); }
+  };
+
+  const removeCartItem = async (productId) => {
+    try {
+      const data = await apiRequest(`/api/cart/${productId}`, { method: "DELETE" });
       setCart(data);
     } catch (err) { setError(err.message); }
   };
@@ -158,16 +182,27 @@ export default function KioskView({
     } catch (err) { setError(err.message); }
   };
 
+  const headingByTab = {
+    shop: { eyebrow: "GROVIA STORE", meta: "LIVE NEON CATALOG", title: "Fresh Groceries", sub: `${total.toLocaleString("en-IN")} live products ready to shop` },
+    deals: { eyebrow: "LIMITED OFFERS", meta: "DEALS & DISCOUNTS", title: "Deals & Discounts", sub: "Save more on live discounted inventory" },
+    cart: { eyebrow: "CHECKOUT", meta: "SHOPPING CART", title: "Shopping Cart", sub: `${cart.item_count || 0} item(s) synced with your account` },
+    orders: { eyebrow: "HISTORY", meta: "YOUR ORDERS", title: "Order History", sub: "Real-time order tracking from Neon PostgreSQL" },
+  };
+  const h = headingByTab[subTab] || headingByTab.shop;
+
   return (
-    <div className="catalog-wrap">
+    <div className="catalog-wrap page-enter">
       <div className="catalog-header">
         <div>
-          <span className="eyebrow"><span className="spark">✦</span> GROVIA KIOSK <i /> ONLINE GROCERY STORE</span>
-          <h2>Shop Groceries</h2>
+          <span className="eyebrow">
+            <IconSparkle size={12} className="spark" /> {h.eyebrow} <i /> {h.meta}
+          </span>
+          <h2>{h.title}</h2>
+          <p className="section-subtitle">{h.sub}</p>
         </div>
         <div className="btn-row">
           <button type="button" className={`tab-pill ${subTab === "shop" ? "active" : ""}`} onClick={() => setSubTab("shop")}>Browse</button>
-          <button type="button" className={`tab-pill ${subTab === "deals" ? "active" : ""}`} onClick={() => setSubTab("deals")}>％ Deals</button>
+          <button type="button" className={`tab-pill ${subTab === "deals" ? "active" : ""}`} onClick={() => setSubTab("deals")}>Deals</button>
           <button type="button" className={`tab-pill ${subTab === "cart" ? "active" : ""}`} onClick={() => setSubTab("cart")}>
             Cart ({cart.item_count || 0})
           </button>
@@ -183,6 +218,7 @@ export default function KioskView({
           user={user}
           onOpenAuth={onOpenAuth}
           embedded
+          refreshKey={refreshKey}
           onOpenProductDetail={openDetail}
           onAddedToCart={(cartData, productName) => {
             setCart(cartData);
@@ -194,34 +230,41 @@ export default function KioskView({
       {subTab === "shop" && (
         <>
           {spotlightDeals.length > 0 && !search.trim() && !category && page === 1 && (
-            <section className="deal-spotlight panel-card" aria-label="Deals and Discounts">
+            <section className="deal-spotlight panel-card" aria-label="Featured Deals">
               <div className="panel-head-row">
                 <div>
-                  <span className="eyebrow"><span className="spark">✦</span> LIMITED-TIME OFFERS</span>
-                  <h3>Deals &amp; Discounts</h3>
+                  <span className="eyebrow"><IconSparkle size={11} className="spark" /> HOT TODAY</span>
+                  <h3>Featured Discounts</h3>
                 </div>
                 <button type="button" className="catalog-btn-sm" onClick={() => setSubTab("deals")}>
                   View all deals →
                 </button>
               </div>
-              <div className="mini-prod-grid">
+              <div className="spotlight-grid">
                 {spotlightDeals.map((d) => {
                   const dp = getProductPricing(d);
                   if (!dp.hasDiscount) return null;
                   return (
-                    <article key={d.id} className="mini-prod-card deal-mini-card">
-                      <div className="deal-mini-top">
+                    <article key={d.id} className="spotlight-card">
+                      <button type="button" className="spotlight-media" onClick={() => openDetail(d.id)} aria-label={`View ${d.name}`}>
+                        <ProductImage product={d} alt={d.name} />
+                        <span className="discount-badge deal-card-badge">{formatDiscountLabel(dp.discountPercentage)}</span>
+                      </button>
+                      <div className="spotlight-body">
                         <span className="product-category">{d.category}</span>
-                        <span className="discount-badge discount-badge-sm">{formatDiscountLabel(dp.discountPercentage)}</span>
-                      </div>
-                      <strong>{d.name}</strong>
-                      <div>
-                        <span className="md-price">{formatPrice(dp.sellingPrice)}</span>
-                        <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
-                      </div>
-                      <div className="btn-row-tight">
-                        <button type="button" className="catalog-btn-sm" onClick={() => openDetail(d.id)}>Details</button>
-                        <button type="button" className="btn-primary-sm" disabled={d.stock <= 0} onClick={() => addToCart(d.id, d.name)}>＋ Cart</button>
+                        <h4 className="spotlight-title">{d.name}</h4>
+                        <div className="price-inline">
+                          <strong className="md-price">{formatPrice(dp.sellingPrice)}</strong>
+                          <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
+                        </div>
+                        <button
+                          type="button"
+                          className={`btn-primary-sm full-btn ${addedId === d.id ? "is-added" : ""}`}
+                          disabled={d.stock <= 0}
+                          onClick={() => addToCart(d.id, d.name)}
+                        >
+                          {addedId === d.id ? <><IconCheck size={14} /> Added</> : <><IconCart size={14} /> Add to Cart</>}
+                        </button>
                       </div>
                     </article>
                   );
@@ -231,58 +274,132 @@ export default function KioskView({
           )}
 
           <div className="catalog-filters">
-            <input
-              className="catalog-input"
-              placeholder="Search fresh groceries..."
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            />
+            <div className="search-input-wrap">
+              <IconSearch size={16} className="search-icon" />
+              <input
+                className="catalog-input with-icon"
+                placeholder="Search fresh groceries, brands, categories..."
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              />
+            </div>
             <select className="catalog-select" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
               <option value="">All Categories</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
+            <select className="catalog-select" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
+              <option value="id_asc">Featured</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+              <option value="discount_desc">Biggest Discount</option>
+              <option value="name_asc">Name: A–Z</option>
+            </select>
           </div>
 
+          {categories.length > 0 && (
+            <div className="category-chips" role="tablist" aria-label="Filter by category">
+              <button
+                type="button"
+                className={`cat-chip ${category === "" ? "active" : ""}`}
+                onClick={() => { setCategory(""); setPage(1); }}
+              >
+                All
+              </button>
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={`cat-chip ${category === c ? "active" : ""}`}
+                  onClick={() => { setCategory(c); setPage(1); }}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+
           {loading ? (
-            <div className="catalog-state">Loading products from Neon PostgreSQL...</div>
+            <div className="catalog-grid">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="product-card skeleton-card" aria-hidden="true">
+                  <div className="skeleton-media" />
+                  <div className="skeleton-line w-40" />
+                  <div className="skeleton-line w-85" />
+                  <div className="skeleton-line w-60" />
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="panel-card center-empty">
+              <p className="muted-sm">No grocery products match your search or category filter.</p>
+              <button type="button" className="catalog-btn" onClick={() => { setSearch(""); setCategory(""); setPage(1); }}>
+                Reset Filters
+              </button>
+            </div>
           ) : (
             <div className="catalog-grid">
               {products.map((p) => {
                 const pricing = getProductPricing(p);
+                const outOfStock = Number(p.stock || 0) <= 0;
+                const lowStock = !outOfStock && Number(p.stock) <= 10;
                 return (
                   <article key={p.id} className={`product-card ${pricing.hasDiscount ? "deal-card" : ""}`}>
-                    {pricing.hasDiscount && (
-                      <span className="discount-badge deal-card-badge">{formatDiscountLabel(pricing.discountPercentage)}</span>
-                    )}
-                    {p.image_url && (
-                      <div className="product-img-wrap">
-                        <img src={p.image_url} alt={p.name} loading="lazy" />
-                      </div>
-                    )}
-                    <header className="product-top">
-                      <span className="product-category">{p.category}</span>
-                      <span className={`stock-badge ${p.stock <= 0 ? "stock-out" : p.stock <= 10 ? "stock-low" : "stock-in"}`}>
-                        {p.stock <= 0 ? "Out of stock" : `${p.stock} in stock`}
+                    <button
+                      type="button"
+                      className="product-img-wrap product-img-btn"
+                      onClick={() => openDetail(p.id)}
+                      aria-label={`View details for ${p.name}`}
+                    >
+                      <ProductImage product={p} alt={p.name} />
+                      {pricing.hasDiscount && (
+                        <span className="discount-badge deal-card-badge">
+                          {formatDiscountLabel(pricing.discountPercentage)}
+                        </span>
+                      )}
+                      <span className={`stock-badge card-stock-overlay ${outOfStock ? "stock-out" : lowStock ? "stock-low" : "stock-in"}`}>
+                        {outOfStock ? "Out of stock" : lowStock ? `Low · ${p.stock}` : `In stock · ${p.stock}`}
                       </span>
-                    </header>
-                    <h3 className="product-title">{p.name}</h3>
-                    <div className="product-brand">
-                      {p.brand || "Grovia Select"} · {p.unit || "piece"}
-                      {p.rating && <span className="rating-pill"> ★ {p.rating}</span>}
-                    </div>
-                    <p className="product-desc">{p.description || "Fresh quality grocery item."}</p>
-                    <footer className="product-footer">
-                      <div>
-                        <strong className="product-price">{formatPrice(pricing.sellingPrice)}</strong>
-                        {pricing.hasDiscount && <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>}
+                    </button>
+
+                    <div className="product-card-body">
+                      <div className="product-top">
+                        <span className="product-category">{p.category || "Grocery"}</span>
+                        {p.rating && (
+                          <span className="rating-pill"><IconStar size={12} /> {p.rating}</span>
+                        )}
                       </div>
-                      <div className="btn-row-tight">
-                        <button type="button" className="catalog-btn-sm" onClick={() => openDetail(p.id)}>Details</button>
-                        <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id, p.name)}>
-                          ＋ Cart
+
+                      <h3 className="product-title" onClick={() => openDetail(p.id)}>{p.name}</h3>
+                      <div className="product-brand">
+                        {p.brand || "Grovia Select"} · {p.unit || "piece"}
+                      </div>
+
+                      <footer className="product-footer">
+                        <div className="product-price-col">
+                          <div className="price-inline">
+                            <strong className="product-price">{formatPrice(pricing.sellingPrice)}</strong>
+                            {pricing.hasDiscount && <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>}
+                          </div>
+                          {pricing.hasDiscount && (
+                            <span className="deal-savings">Save {formatPrice(pricing.savings)}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className={`btn-add-cart ${addedId === p.id ? "is-added" : ""}`}
+                          disabled={outOfStock}
+                          onClick={() => addToCart(p.id, p.name)}
+                        >
+                          {addedId === p.id ? (
+                            <><IconCheck size={14} /> Added</>
+                          ) : outOfStock ? (
+                            "Unavailable"
+                          ) : (
+                            <><IconCart size={14} /> Add</>
+                          )}
                         </button>
-                      </div>
-                    </footer>
+                      </footer>
+                    </div>
                   </article>
                 );
               })}
@@ -300,37 +417,57 @@ export default function KioskView({
       {subTab === "cart" && (
         !user ? (
           <div className="panel-card center-empty">
-            <p className="muted-sm">Sign in to view your saved shopping cart and check out.</p>
+            <IconCart size={34} className="empty-svg" />
+            <h3>Sign in to view your cart</h3>
+            <p className="muted-sm">Your shopping cart syncs directly with your account in Neon PostgreSQL.</p>
             <button type="button" className="btn-primary" onClick={() => onOpenAuth("customer-login")}>Sign In</button>
           </div>
         ) : cart.items.length === 0 ? (
           <div className="panel-card center-empty">
-            <p className="muted-sm">Your cart is empty.</p>
+            <IconCart size={34} className="empty-svg" />
+            <h3>Your shopping cart is empty</h3>
+            <p className="muted-sm">Add fresh groceries, live deals, or curated combos to get started.</p>
             <button type="button" className="btn-primary" onClick={() => setSubTab("shop")}>Browse Groceries</button>
           </div>
         ) : (
-          <div className="admin-grid-2">
+          <div className="cart-layout-grid">
             <div className="panel-card">
-              <h3>Cart Items</h3>
-              <ul className="simple-list">
+              <h3>Cart Items ({cart.item_count})</h3>
+              <ul className="cart-page-list">
                 {cart.items.map((it) => (
-                  <li key={it.product_id} className="cart-row">
-                    <div>
-                      <strong>{it.name}</strong>
-                      <div className="muted-sm">{formatPrice(it.effective_price)} / {it.unit} · Stock: {it.stock}</div>
+                  <li key={it.product_id} className="cart-page-item">
+                    <div className="cart-item-thumb">
+                      <ProductImage product={it} alt={it.name} />
                     </div>
-                    <div className="btn-row-tight">
-                      <button type="button" className="icon-btn-sm" onClick={() => updateCartQty(it.product_id, it.quantity - 1)}>−</button>
-                      <span>{it.quantity}</span>
-                      <button type="button" className="icon-btn-sm" onClick={() => updateCartQty(it.product_id, it.quantity + 1)}>+</button>
-                      <strong className="md-price">{formatPrice(it.line_total)}</strong>
+                    <div className="cart-item-details">
+                      <span className="product-category">{it.category || "Grocery"}</span>
+                      <strong>{it.name}</strong>
+                      <div className="muted-sm">
+                        {formatPrice(it.effective_price)} / {it.unit} · Stock: {it.stock}
+                      </div>
+                    </div>
+                    <div className="cart-item-actions">
+                      <div className="cart-qty-control">
+                        <button type="button" className="cart-qty-btn" onClick={() => updateCartQty(it.product_id, it.quantity - 1)}>−</button>
+                        <span className="cart-qty-value">{it.quantity}</span>
+                        <button type="button" className="cart-qty-btn" disabled={it.quantity >= it.stock} onClick={() => updateCartQty(it.product_id, it.quantity + 1)}>+</button>
+                      </div>
+                      <strong className="md-price cart-line-price">{formatPrice(it.line_total)}</strong>
+                      <button
+                        type="button"
+                        className="cart-remove-btn"
+                        onClick={() => removeCartItem(it.product_id)}
+                        aria-label={`Remove ${it.name}`}
+                      >
+                        <IconTrash size={15} />
+                      </button>
                     </div>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <form onSubmit={placeOrder} className="panel-card form-stack">
+            <form onSubmit={placeOrder} className="panel-card form-stack checkout-card">
               <h3>Checkout Summary</h3>
               <div className="summary-line"><span>Subtotal</span><span>{formatPrice(cart.subtotal)}</span></div>
               <div className="summary-line"><span>Discounts</span><span className="md-price">−{formatPrice(cart.discount_total)}</span></div>
@@ -349,7 +486,7 @@ export default function KioskView({
                 </select>
               </label>
 
-              <button type="submit" className="btn-primary">Place Order</button>
+              <button type="submit" className="btn-primary full-btn">Place Order</button>
               <small className="muted-sm">Note: No real payment gateway is charged in this build. Orders and stock updates persist in Neon PostgreSQL.</small>
             </form>
           </div>
@@ -359,24 +496,29 @@ export default function KioskView({
       {subTab === "orders" && (
         !user ? (
           <div className="panel-card center-empty">
-            <p className="muted-sm">Sign in to view your order history.</p>
+            <IconPackage size={34} className="empty-svg" />
+            <h3>Sign in to view your orders</h3>
+            <p className="muted-sm">Access past purchases and track active orders.</p>
             <button type="button" className="btn-primary" onClick={() => onOpenAuth("customer-login")}>Sign In</button>
           </div>
         ) : orders.length === 0 ? (
           <div className="panel-card center-empty">
-            <p className="muted-sm">You have not placed any orders yet.</p>
+            <IconPackage size={34} className="empty-svg" />
+            <h3>No orders placed yet</h3>
+            <p className="muted-sm">Complete your first checkout to see it here.</p>
+            <button type="button" className="btn-primary" onClick={() => setSubTab("shop")}>Start Shopping</button>
           </div>
         ) : (
           <div className="form-stack">
             {orders.map((o) => (
-              <div key={o.id} className="panel-card">
+              <div key={o.id} className="panel-card order-card">
                 <div className="panel-head-row">
                   <div>
                     <strong>Order #{o.id}</strong>
                     <div className="muted-sm">{formatDate(o.created_at)} · {o.shipping_address || "No address"}</div>
                   </div>
-                  <div>
-                    <span className="stock-badge stock-in">{o.status}</span>{" "}
+                  <div className="btn-row-tight">
+                    <span className="stock-badge stock-in">{o.status}</span>
                     <strong className="md-price">{formatPrice(o.total)}</strong>
                   </div>
                 </div>
@@ -397,59 +539,77 @@ export default function KioskView({
       {detail && (() => {
         const dp = getProductPricing(detail.product);
         return (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <div className="modal-card modal-wide">
-            <div className="modal-head">
-              <div>
-                <div className="btn-row-tight">
-                  <span className="product-category">{detail.product.category}</span>
-                  {dp.hasDiscount && <span className="discount-badge">{formatDiscountLabel(dp.discountPercentage)}</span>}
+          <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDetail(null)}>
+            <div className="modal-card modal-wide detail-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="detail-hero">
+                <div className="detail-hero-img">
+                  <ProductImage product={detail.product} alt={detail.product.name} />
+                  {dp.hasDiscount && <span className="discount-badge deal-card-badge">{formatDiscountLabel(dp.discountPercentage)}</span>}
                 </div>
-                <h2>{detail.product.name}</h2>
-              </div>
-              <button type="button" className="icon-btn" onClick={() => setDetail(null)}>✕</button>
-            </div>
-            <p className="muted-sm">{detail.product.description || "No description provided."}</p>
-            <div className="panel-head-row">
-              <div>
-                <strong className="product-price">{formatPrice(dp.sellingPrice)}</strong>
-                {dp.hasDiscount && (
-                  <>
-                    <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
-                    <span className="deal-savings inline-saving">Save {formatPrice(dp.savings)}</span>
-                  </>
-                )}
-                <span className="muted-sm"> / {detail.product.unit || "piece"} · Stock: {detail.product.stock}</span>
-              </div>
-              <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id, detail.product.name)}>
-                ＋ Add to Cart
-              </button>
-            </div>
-
-            <div className="settings-section">
-              <h3>Customer Reviews ({detail.reviews.length})</h3>
-              <form onSubmit={submitReview} className="inline-form compact">
-                <select className="catalog-select" value={reviewRating} onChange={(e) => setReviewRating(e.target.value)}>
-                  {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>★ {n}</option>)}
-                </select>
-                <input className="grovia-input" placeholder="Share your review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
-                <button type="submit" className="catalog-btn">Submit</button>
-              </form>
-              <ul className="simple-list">
-                {detail.reviews.length === 0 && <li className="muted-sm">No reviews yet. Be the first!</li>}
-                {detail.reviews.map((r) => (
-                  <li key={r.id}>
+                <div className="detail-hero-info">
+                  <div className="modal-head">
                     <div>
-                      <strong>{r.author_name}</strong> · <span className="rating-pill">★ {r.rating}</span>
-                      <div className="muted-sm">{r.comment}</div>
+                      <span className="product-category">{detail.product.category}</span>
+                      <h2>{detail.product.name}</h2>
+                      <div className="product-brand">
+                        {detail.product.brand || "Grovia Select"} · {detail.product.unit || "piece"}
+                      </div>
                     </div>
-                    <small className="muted-sm">{formatDate(r.updated_at)}</small>
-                  </li>
-                ))}
-              </ul>
+                    <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label="Close"><IconClose size={16} /></button>
+                  </div>
+
+                  <p className="muted-sm detail-desc">{detail.product.description || "Fresh quality grocery item sourced for your daily needs."}</p>
+
+                  <div className="detail-price-row">
+                    <div>
+                      <strong className="product-price lg">{formatPrice(dp.sellingPrice)}</strong>
+                      {dp.hasDiscount && (
+                        <>
+                          <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
+                          <span className="deal-savings inline-saving">Save {formatPrice(dp.savings)}</span>
+                        </>
+                      )}
+                    </div>
+                    <span className={`stock-badge ${detail.product.stock <= 0 ? "stock-out" : detail.product.stock <= 10 ? "stock-low" : "stock-in"}`}>
+                      {detail.product.stock <= 0 ? "Out of stock" : `${detail.product.stock} in stock`}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn-primary full-btn"
+                    disabled={detail.product.stock <= 0}
+                    onClick={() => addToCart(detail.product.id, detail.product.name)}
+                  >
+                    <IconCart size={16} /> Add to Cart
+                  </button>
+                </div>
+              </div>
+
+              <div className="settings-section">
+                <h3>Customer Reviews ({detail.reviews.length})</h3>
+                <form onSubmit={submitReview} className="inline-form compact">
+                  <select className="catalog-select" value={reviewRating} onChange={(e) => setReviewRating(e.target.value)}>
+                    {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} Stars</option>)}
+                  </select>
+                  <input className="grovia-input" placeholder="Share your review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
+                  <button type="submit" className="catalog-btn">Submit</button>
+                </form>
+                <ul className="simple-list">
+                  {detail.reviews.length === 0 && <li className="muted-sm">No reviews yet. Be the first!</li>}
+                  {detail.reviews.map((r) => (
+                    <li key={r.id}>
+                      <div>
+                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>
+                        <div className="muted-sm">{r.comment}</div>
+                      </div>
+                      <small className="muted-sm">{formatDate(r.updated_at)}</small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
-        </div>
         );
       })()}
     </div>

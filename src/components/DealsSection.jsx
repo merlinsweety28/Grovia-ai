@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
+import ProductImage from "./ProductImage.jsx";
+import { IconCart, IconCheck, IconClose, IconSearch, IconSparkle, IconStar, IconTag } from "./Icons.jsx";
 
-export default function DealsSection({ user, onOpenAuth, embedded = false, onOpenProductDetail, onAddedToCart }) {
+export default function DealsSection({ user, onOpenAuth, embedded = false, onOpenProductDetail, onAddedToCart, refreshKey = 0 }) {
   const [deals, setDeals] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState("");
@@ -16,6 +18,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
   const [detail, setDetail] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
+  const [addedId, setAddedId] = useState(null);
 
   const pageLimit = 12;
   const totalPages = Math.max(1, Math.ceil(total / pageLimit));
@@ -44,11 +47,11 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
 
   useEffect(() => {
     apiRequest("/api/categories").then((d) => setCategories(d.categories || [])).catch(() => {});
-  }, []);
+  }, [refreshKey]);
 
   useEffect(() => {
     loadDeals();
-  }, [loadDeals]);
+  }, [loadDeals, refreshKey]);
 
   const addToCart = async (productId, productName) => {
     if (!user) {
@@ -62,7 +65,9 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         method: "POST",
         body: JSON.stringify({ product_id: productId, quantity: 1 }),
       });
-      setNotice("Added discounted item to your cart.");
+      setAddedId(productId);
+      setTimeout(() => setAddedId((prev) => (prev === productId ? null : prev)), 1500);
+      setNotice(`Added ${productName || "discounted item"} to your cart.`);
       if (onAddedToCart) onAddedToCart(data, productName);
     } catch (err) {
       setError(err.message);
@@ -104,17 +109,20 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
   };
 
   return (
-    <div className={embedded ? "deals-embedded" : "catalog-wrap"}>
+    <div className={embedded ? "deals-embedded" : "catalog-wrap page-enter"}>
       {!embedded && (
         <div className="catalog-header">
           <div>
             <span className="eyebrow">
-              <span className="spark">✦</span> GROVIA OFFERS <i /> LIVE DEALS &amp; DISCOUNTS
+              <IconSparkle size={12} className="spark" /> GROVIA OFFERS <i /> LIVE DEALS &amp; DISCOUNTS
             </span>
             <h2>Deals &amp; Discounts</h2>
+            <p className="section-subtitle">
+              Real-time price drops pulled directly from your Neon PostgreSQL catalog.
+            </p>
           </div>
           <span className="discount-count-pill">
-            {total.toLocaleString("en-IN")} {total === 1 ? "active deal" : "active deals"}
+            <IconTag size={14} /> {total.toLocaleString("en-IN")} {total === 1 ? "active deal" : "active deals"}
           </span>
         </div>
       )}
@@ -123,12 +131,15 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
       {notice && <div className="alert-box alert-ok">{notice}</div>}
 
       <div className="catalog-filters">
-        <input
-          className="catalog-input"
-          placeholder="Search discounted products..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-        />
+        <div className="search-input-wrap">
+          <IconSearch size={16} className="search-icon" />
+          <input
+            className="catalog-input with-icon"
+            placeholder="Search discounted products..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          />
+        </div>
         <select className="catalog-select" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
           <option value="">All Categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -151,7 +162,16 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
       </div>
 
       {loading ? (
-        <div className="catalog-state">Loading live Deals &amp; Discounts from Neon PostgreSQL...</div>
+        <div className="catalog-grid">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="product-card skeleton-card" aria-hidden="true">
+              <div className="skeleton-media" />
+              <div className="skeleton-line w-40" />
+              <div className="skeleton-line w-85" />
+              <div className="skeleton-line w-60" />
+            </div>
+          ))}
+        </div>
       ) : deals.length === 0 ? (
         <div className="panel-card center-empty">
           <p className="muted-sm">No discounted products match your current filter right now.</p>
@@ -170,41 +190,51 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
           {deals.map((p) => {
             const pricing = getProductPricing(p);
             if (!pricing.hasDiscount) return null;
+            const outOfStock = Number(p.stock || 0) <= 0;
+            const lowStock = !outOfStock && Number(p.stock) <= 10;
             return (
               <article key={p.id} className="product-card deal-card">
-                <span className="discount-badge deal-card-badge">{formatDiscountLabel(pricing.discountPercentage)}</span>
-                {p.image_url && (
-                  <div className="product-img-wrap">
-                    <img src={p.image_url} alt={p.name} loading="lazy" />
-                  </div>
-                )}
-                <header className="product-top">
-                  <span className="product-category">{p.category}</span>
-                  <span className={`stock-badge ${p.stock <= 0 ? "stock-out" : p.stock <= 10 ? "stock-low" : "stock-in"}`}>
-                    {p.stock <= 0 ? "Out of stock" : `${p.stock} in stock`}
+                <button
+                  type="button"
+                  className="product-img-wrap product-img-btn"
+                  onClick={() => openDetail(p.id)}
+                  aria-label={`View deal for ${p.name}`}
+                >
+                  <ProductImage product={p} alt={p.name} />
+                  <span className="discount-badge deal-card-badge">{formatDiscountLabel(pricing.discountPercentage)}</span>
+                  <span className={`stock-badge card-stock-overlay ${outOfStock ? "stock-out" : lowStock ? "stock-low" : "stock-in"}`}>
+                    {outOfStock ? "Out of stock" : lowStock ? `Low · ${p.stock}` : `In stock · ${p.stock}`}
                   </span>
-                </header>
-                <h3 className="product-title">{p.name}</h3>
-                <div className="product-brand">
-                  {p.brand || "Grovia Select"} · {p.unit || "piece"}
-                  {p.rating && <span className="rating-pill"> ★ {p.rating}</span>}
-                </div>
-                <p className="product-desc">{p.description || "Limited-time discounted grocery item."}</p>
-                <div className="deal-price-block">
-                  <div>
-                    <strong className="product-price">{formatPrice(pricing.sellingPrice)}</strong>
-                    <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>
+                </button>
+
+                <div className="product-card-body">
+                  <div className="product-top">
+                    <span className="product-category">{p.category}</span>
+                    {p.rating && <span className="rating-pill"><IconStar size={12} /> {p.rating}</span>}
                   </div>
-                  <span className="deal-savings">Save {formatPrice(pricing.savings)}</span>
-                </div>
-                <footer className="product-footer">
-                  <div className="btn-row-tight">
-                    <button type="button" className="catalog-btn-sm" onClick={() => openDetail(p.id)}>Details</button>
-                    <button type="button" className="btn-primary-sm" disabled={p.stock <= 0} onClick={() => addToCart(p.id, p.name)}>
-                      ＋ Cart
+                  <h3 className="product-title" onClick={() => openDetail(p.id)}>{p.name}</h3>
+                  <div className="product-brand">
+                    {p.brand || "Grovia Select"} · {p.unit || "piece"}
+                  </div>
+
+                  <footer className="product-footer">
+                    <div className="product-price-col">
+                      <div className="price-inline">
+                        <strong className="product-price">{formatPrice(pricing.sellingPrice)}</strong>
+                        <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>
+                      </div>
+                      <span className="deal-savings">Save {formatPrice(pricing.savings)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn-add-cart ${addedId === p.id ? "is-added" : ""}`}
+                      disabled={outOfStock}
+                      onClick={() => addToCart(p.id, p.name)}
+                    >
+                      {addedId === p.id ? <><IconCheck size={14} /> Added</> : <><IconCart size={14} /> Add</>}
                     </button>
-                  </div>
-                </footer>
+                  </footer>
+                </div>
               </article>
             );
           })}
@@ -222,40 +252,55 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
       {detail && (() => {
         const dp = getProductPricing(detail.product);
         return (
-          <div className="modal-backdrop" role="dialog" aria-modal="true">
-            <div className="modal-card modal-wide">
-              <div className="modal-head">
-                <div>
-                  <div className="btn-row-tight">
-                    <span className="product-category">{detail.product.category}</span>
-                    {dp.hasDiscount && <span className="discount-badge">{formatDiscountLabel(dp.discountPercentage)}</span>}
+          <div className="modal-backdrop" role="dialog" aria-modal="true" onClick={() => setDetail(null)}>
+            <div className="modal-card modal-wide detail-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="detail-hero">
+                <div className="detail-hero-img">
+                  <ProductImage product={detail.product} alt={detail.product.name} />
+                  {dp.hasDiscount && <span className="discount-badge deal-card-badge">{formatDiscountLabel(dp.discountPercentage)}</span>}
+                </div>
+                <div className="detail-hero-info">
+                  <div className="modal-head">
+                    <div>
+                      <span className="product-category">{detail.product.category}</span>
+                      <h2>{detail.product.name}</h2>
+                      <div className="product-brand">
+                        {detail.product.brand || "Grovia Select"} · {detail.product.unit || "piece"}
+                      </div>
+                    </div>
+                    <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label="Close"><IconClose size={16} /></button>
                   </div>
-                  <h2>{detail.product.name}</h2>
+                  <p className="muted-sm detail-desc">{detail.product.description || "Limited-time discounted grocery item."}</p>
+                  <div className="detail-price-row">
+                    <div>
+                      <strong className="product-price lg">{formatPrice(dp.sellingPrice)}</strong>
+                      {dp.hasDiscount && (
+                        <>
+                          <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
+                          <span className="deal-savings inline-saving">Save {formatPrice(dp.savings)}</span>
+                        </>
+                      )}
+                    </div>
+                    <span className={`stock-badge ${detail.product.stock <= 0 ? "stock-out" : detail.product.stock <= 10 ? "stock-low" : "stock-in"}`}>
+                      {detail.product.stock <= 0 ? "Out of stock" : `${detail.product.stock} in stock`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-primary full-btn"
+                    disabled={detail.product.stock <= 0}
+                    onClick={() => addToCart(detail.product.id, detail.product.name)}
+                  >
+                    <IconCart size={16} /> Add to Cart
+                  </button>
                 </div>
-                <button type="button" className="icon-btn" onClick={() => setDetail(null)}>✕</button>
-              </div>
-              <p className="muted-sm">{detail.product.description || "No description provided."}</p>
-              <div className="panel-head-row">
-                <div>
-                  <strong className="product-price">{formatPrice(dp.sellingPrice)}</strong>
-                  {dp.hasDiscount && (
-                    <>
-                      <s className="strike-price">{formatPrice(dp.originalPrice)}</s>
-                      <span className="deal-savings inline-saving">Save {formatPrice(dp.savings)}</span>
-                    </>
-                  )}
-                  <span className="muted-sm"> / {detail.product.unit || "piece"} · Stock: {detail.product.stock}</span>
-                </div>
-                <button type="button" className="btn-primary-sm" disabled={detail.product.stock <= 0} onClick={() => addToCart(detail.product.id, detail.product.name)}>
-                  ＋ Add to Cart
-                </button>
               </div>
 
               <div className="settings-section">
                 <h3>Customer Reviews ({detail.reviews.length})</h3>
                 <form onSubmit={submitReview} className="inline-form compact">
                   <select className="catalog-select" value={reviewRating} onChange={(e) => setReviewRating(e.target.value)}>
-                    {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>★ {n}</option>)}
+                    {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} Stars</option>)}
                   </select>
                   <input className="grovia-input" placeholder="Share your review..." value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} />
                   <button type="submit" className="catalog-btn">Submit</button>
@@ -265,7 +310,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
                   {detail.reviews.map((r) => (
                     <li key={r.id}>
                       <div>
-                        <strong>{r.author_name}</strong> · <span className="rating-pill">★ {r.rating}</span>
+                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>
                         <div className="muted-sm">{r.comment}</div>
                       </div>
                       <small className="muted-sm">{formatDate(r.updated_at)}</small>

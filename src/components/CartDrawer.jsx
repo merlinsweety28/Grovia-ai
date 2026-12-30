@@ -1,5 +1,7 @@
 import { useEffect } from "react";
 import { formatDiscountLabel, formatPrice } from "../lib/api.js";
+import ProductImage from "./ProductImage.jsx";
+import { IconCart, IconClose, IconSparkle, IconTrash } from "./Icons.jsx";
 
 export default function CartDrawer({
   user,
@@ -37,11 +39,7 @@ export default function CartDrawer({
         aria-label={`Open shopping cart (${itemCount} ${itemCount === 1 ? "item" : "items"})`}
         aria-expanded={open}
       >
-        <svg className="cart-fab-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="9" cy="20" r="1.5" />
-          <circle cx="18" cy="20" r="1.5" />
-          <path d="M2.5 3h2.8l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h9.2a1.5 1.5 0 0 0 1.5-1.1L21.5 7H6.2" />
-        </svg>
+        <IconCart size={21} className="cart-fab-icon" />
         <span className={`cart-fab-badge ${itemCount > 0 ? "has-items" : ""}`} aria-hidden="true">
           {itemCount > 99 ? "99+" : itemCount}
         </span>
@@ -63,11 +61,10 @@ export default function CartDrawer({
         <header className="cart-drawer-head">
           <div>
             <span className="eyebrow cart-drawer-eyebrow">
-              <span className="spark">✦</span> GROVIA CART
+              <IconSparkle size={11} className="spark" /> GROVIA CART
             </span>
             <h2>
-              Your Cart{" "}
-              <span className="cart-drawer-count">({itemCount})</span>
+              Your Cart <span className="cart-drawer-count">({itemCount})</span>
             </h2>
           </div>
           <button
@@ -76,14 +73,14 @@ export default function CartDrawer({
             onClick={onClose}
             aria-label="Close cart panel"
           >
-            ✕
+            <IconClose size={16} />
           </button>
         </header>
 
         <div className="cart-drawer-body">
           {!user ? (
             <div className="cart-drawer-empty">
-              <div className="cart-empty-icon" aria-hidden="true">🛒</div>
+              <IconCart size={34} className="empty-svg" />
               <h3>Sign in to view your cart</h3>
               <p className="muted-sm">
                 Your shopping cart syncs directly with your Grovia account in Neon PostgreSQL.
@@ -101,10 +98,10 @@ export default function CartDrawer({
             </div>
           ) : items.length === 0 ? (
             <div className="cart-drawer-empty">
-              <div className="cart-empty-icon" aria-hidden="true">🛒</div>
+              <IconCart size={34} className="empty-svg" />
               <h3>Your cart is empty</h3>
               <p className="muted-sm">
-                Add items from Products or Deals &amp; Discounts to see them here instantly.
+                Add items from Products, Deals, or Combos to see them here instantly.
               </p>
             </div>
           ) : (
@@ -115,6 +112,9 @@ export default function CartDrawer({
                 return (
                   <li key={it.product_id} className="cart-drawer-item">
                     <div className="cart-drawer-item-top">
+                      <div className="cart-drawer-thumb">
+                        <ProductImage product={it} alt={it.name} />
+                      </div>
                       <div className="cart-drawer-item-info">
                         <div className="cart-drawer-meta">
                           <span className="product-category">{it.category || "Grocery"}</span>
@@ -142,7 +142,7 @@ export default function CartDrawer({
                         aria-label={`Remove ${it.name} from cart`}
                         title="Remove item"
                       >
-                        🗑
+                        <IconTrash size={14} />
                       </button>
                     </div>
 
