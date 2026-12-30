@@ -83,9 +83,9 @@ export default function AuthModal({ initialMode = "customer-login", onSuccess, o
     }
 
     if (mode === "customer-register") {
-      if (phone.length > 0 && phone.length !== 10) {
+      if (phone.length !== 10) {
         setPhoneError("Phone number must be exactly 10 digits.");
-        setError("Please enter a valid 10-digit Indian mobile number or leave it blank.");
+        setError("Please enter a valid 10-digit Indian mobile number.");
         return;
       }
       if (password.length < 8) {
@@ -216,10 +216,11 @@ export default function AuthModal({ initialMode = "customer-login", onSuccess, o
                 />
               </label>
               <label className="field">
-                <span>Email (optional)</span>
+                <span>Email</span>
                 <input
                   className="grovia-input"
                   type="email"
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email"
@@ -235,6 +236,7 @@ export default function AuthModal({ initialMode = "customer-login", onSuccess, o
                     inputMode="numeric"
                     maxLength={10}
                     pattern="[0-9]{10}"
+                    required
                     value={phone}
                     onChange={handlePhoneChange}
                     onKeyDown={handlePhoneKeyDown}

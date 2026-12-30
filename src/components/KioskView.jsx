@@ -41,6 +41,8 @@ export default function KioskView({
   const cart = sharedCart ?? localCart;
   const setCart = onCartChange ?? setLocalCart;
   const [orders, setOrders] = useState([]);
+  const [wishlist, setWishlist] = useState([]);
+  const [wishlistIds, setWishlistIds] = useState(new Set());
   const [detail, setDetail] = useState(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -106,6 +108,32 @@ export default function KioskView({
   useEffect(() => { loadProducts(); }, [loadProducts, refreshKey]);
   useEffect(() => { loadCart(); }, [loadCart, refreshKey]);
   useEffect(() => { if (subTab === "orders") loadOrders(); }, [subTab, loadOrders, refreshKey]);
+
+  const loadWishlist = useCallback(async () => {
+    if (!user) { setWishlist([]); setWishlistIds(new Set()); return; }
+    try {
+      const data = await apiRequest("/api/wishlist");
+      setWishlist(data.products || []);
+      setWishlistIds(new Set((data.products || []).map((item) => Number(item.id))));
+    } catch (err) { setError(err.message); }
+  }, [user]);
+  useEffect(() => { loadWishlist(); }, [loadWishlist, refreshKey]);
+
+  const toggleFavourite = async (product) => {
+    if (!user) { onOpenAuth("customer-login"); return; }
+    const isSaved = wishlistIds.has(Number(product.id));
+    try {
+      if (isSaved) await apiRequest(`/api/wishlist/${product.id}`, { method: "DELETE" });
+      else await apiRequest(`/api/wishlist/${product.id}`, { method: "POST" });
+      setWishlistIds((prev) => {
+        const next = new Set(prev);
+        if (isSaved) next.delete(Number(product.id)); else next.add(Number(product.id));
+        return next;
+      });
+      if (subTab === "wishlist") loadWishlist();
+      setNotice(isSaved ? "Removed from wishlist." : "Saved to wishlist.");
+    } catch (err) { setError(err.message); }
+  };
 
   const addToCart = async (productId, productName) => {
     if (!user) {
@@ -192,6 +220,7 @@ export default function KioskView({
     deals: { eyebrow: "LIMITED OFFERS", meta: "DEALS & DISCOUNTS", title: "Deals & Discounts", sub: "Save more on live discounted inventory" },
     cart: { eyebrow: "CHECKOUT", meta: "SHOPPING CART", title: "Shopping Cart", sub: `${cart.item_count || 0} item(s) synced with your account` },
     orders: { eyebrow: "HISTORY", meta: "YOUR ORDERS", title: "Order History", sub: "Real-time order tracking from Neon PostgreSQL" },
+    wishlist: { eyebrow: "FAVOURITES", meta: "SAVED PRODUCTS", title: "Your Wishlist", sub: "Products saved to your account" },
   };
   const h = headingByTab[subTab] || headingByTab.shop;
 
@@ -212,6 +241,7 @@ export default function KioskView({
             Cart ({cart.item_count || 0})
           </button>
           <button type="button" className={`tab-pill ${subTab === "orders" ? "active" : ""}`} onClick={() => setSubTab("orders")}>Orders</button>
+          <button type="button" className={`tab-pill ${subTab === "wishlist" ? "active" : ""}`} onClick={() => setSubTab("wishlist")}>Wishlist</button>
         </div>
       </div>
 
@@ -395,6 +425,13 @@ export default function KioskView({
                           <span className="rating-pill"><IconStar size={12} /> {p.rating}</span>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        className={`favorite-toggle ${wishlistIds.has(Number(p.id)) ? "is-favorite" : ""}`}
+                        aria-label={`${wishlistIds.has(Number(p.id)) ? "Remove" : "Add"} ${p.name} ${wishlistIds.has(Number(p.id)) ? "from" : "to"} wishlist`}
+                        aria-pressed={wishlistIds.has(Number(p.id))}
+                        onClick={() => toggleFavourite(p)}
+                      ><IconStar size={15} /></button>
 
                       <h3 className="product-title" onClick={() => openDetail(p.id)}>{p.name}</h3>
                       <div className="product-brand">
@@ -473,6 +510,29 @@ export default function KioskView({
         )
       )}
 
+      {subTab === "wishlist" && (!user ? (
+        <div className="panel-card center-empty"><h3>Sign in to save favourites</h3><p className="muted-sm">Your wishlist stays synced with your Grovia account.</p><button className="btn-primary" type="button" onClick={() => onOpenAuth("customer-login")}>Sign In</button></div>
+      ) : wishlist.length === 0 ? (
+        <div className="panel-card center-empty"><h3>Your wishlist is empty</h3><p className="muted-sm">Tap the star on products you want to save.</p><button type="button" className="btn-primary" onClick={() => setSubTab("shop")}>Browse Products</button></div>
+      ) : (
+        <div className="catalog-grid wishlist-grid">
+          {wishlist.map((p) => <article className="product-card" key={p.id}>
+            <div className="wishlist-product-media"><ProductImage product={p} alt={p.name} /></div>
+            <div className="product-card-body"><span className="product-category">{p.category}</span><h3 className="product-title">{p.name}</h3><strong className="product-price">{formatPrice(p.price)}</strong>
+              <div className="btn-row"><button type="button" className="btn-primary" disabled={Number(p.stock) <= 0} onClick={async () => {
+                try {
+                  const updatedCart = await apiRequest("/api/cart", { method: "POST", body: JSON.stringify({ product_id: p.id, quantity: 1 }) });
+                  await apiRequest(`/api/wishlist/${p.id}`, { method: "DELETE" });
+                  setCart(updatedCart);
+                  await loadWishlist();
+                  setNotice(`${p.name} moved to your cart.`);
+                } catch (err) { setError(err.message); }
+              }}><IconCart size={14} /> Move to Cart</button><button type="button" className="catalog-btn" onClick={() => toggleFavourite(p)}>Remove</button></div>
+            </div>
+          </article>)}
+        </div>
+      ))}
+
       {subTab === "orders" && (
         !user ? (
           <div className="panel-card center-empty">
@@ -521,6 +581,13 @@ export default function KioskView({
                       )}
                     </div>
                   </div>
+                  <div className="order-progress" aria-label={`Order progress: ${o.status}`}>
+                    {["placed", "confirmed", "packed", "ready_for_pickup", "out_for_delivery", "completed"].map((step, idx) => {
+                      const progressIndex = ["placed", "confirmed", "packed", "ready_for_pickup", "out_for_delivery", "delivered", "completed"].indexOf(o.status);
+                      const currentIndex = o.status === "shipped" ? 4 : progressIndex;
+                      return <span key={step} className={idx <= currentIndex ? "is-done" : ""}>{step.replaceAll("_", " ")}</span>;
+                    })}
+                  </div>
                   <ul className="simple-list">
                     {(o.items || []).map((i) => (
                       <li key={i.id}>
@@ -529,6 +596,14 @@ export default function KioskView({
                       </li>
                     ))}
                   </ul>
+                  <button type="button" className="catalog-btn-sm" onClick={async () => {
+                    try {
+                      const result = await apiRequest(`/api/orders/${o.id}/reorder`, { method: "POST" });
+                      setCart(result.cart);
+                      setNotice(`Added ${result.added_count} available product(s) to your cart${result.unavailable_count ? `; ${result.unavailable_count} unavailable item(s) skipped` : ""}.`);
+                      setSubTab("cart");
+                    } catch (err) { setError(err.message); }
+                  }}>Buy Again</button>
                 </div>
               );
             })}
@@ -600,7 +675,7 @@ export default function KioskView({
                   {detail.reviews.map((r) => (
                     <li key={r.id}>
                       <div>
-                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>
+                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>{r.verified_purchase && <small className="verified-review">Verified purchase</small>}
                         <div className="muted-sm">{r.comment}</div>
                       </div>
                       <small className="muted-sm">{formatDate(r.updated_at)}</small>

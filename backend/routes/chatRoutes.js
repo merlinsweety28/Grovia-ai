@@ -280,4 +280,24 @@ router.patch("/messages/:id/feedback", requireAuth, async (req, res) => {
     }
 });
 
+// Stateless database-grounded AI for guests. It never creates chat records or
+// exposes account/cart actions, but lets visitors ask product and recipe questions.
+router.post("/guest/chat", aiLimiter, async (req, res) => {
+    const content = String(req.body?.content || "").trim().slice(0, 2000);
+    if (!content) return res.status(400).json({ success: false, message: "Message content is required." });
+    try {
+        const dbResult = await retrieveDatabaseContext(content);
+        const products = dbResult.products.slice(0, 8);
+        let answer = buildUnconfiguredResponse(dbResult);
+        if (isAiConfigured()) {
+            try { answer = await streamAiCompletion({ history: [], dbResult, onChunk: () => {} }); }
+            catch (error) { console.error("Guest AI provider error:", error.message); }
+        }
+        return res.json({ success: true, answer, products, aiConfigured: isAiConfigured() });
+    } catch (error) {
+        console.error("Guest chat error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to search the live grocery catalog." });
+    }
+});
+
 export default router;

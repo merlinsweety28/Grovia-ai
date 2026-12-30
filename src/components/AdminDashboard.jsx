@@ -19,7 +19,7 @@ const EMPTY_PRODUCT = {
   admin_rating_note: "",
 };
 
-const ORDER_STATUSES = ["placed", "confirmed", "packed", "shipped", "delivered", "cancelled"];
+const ORDER_STATUSES = ["placed", "confirmed", "packed", "ready_for_pickup", "out_for_delivery", "shipped", "delivered", "completed", "cancelled"];
 
 export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
   const [tab, setTab] = useState("overview"); // overview | products | orders | reviews
@@ -267,6 +267,9 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
             <div className="kpi-card"><span>Categories</span><strong>{stats.totalCategories ?? 0}</strong></div>
             <div className="kpi-card"><span>Customers</span><strong>{stats.totalCustomers ?? 0}</strong></div>
             <div className="kpi-card"><span>Orders</span><strong>{stats.totalOrders ?? 0}</strong></div>
+            <div className="kpi-card"><span>Demo Sales</span><strong>{formatPrice(stats.totalSales ?? 0)}</strong></div>
+            <div className="kpi-card"><span>Today</span><strong>{formatPrice(stats.dailySales ?? 0)}</strong></div>
+            <div className="kpi-card"><span>This Month</span><strong>{formatPrice(stats.monthlySales ?? 0)}</strong></div>
             <div className="kpi-card kpi-warn"><span>Low Stock (≤10)</span><strong>{stats.lowStockProducts ?? 0}</strong></div>
           </div>
 
@@ -294,6 +297,13 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
                   </li>
                 ))}
                 {(dashboard?.recentOrders || []).length === 0 && <li className="muted-sm">No orders placed yet.</li>}
+              </ul>
+            </div>
+            <div className="panel-card">
+              <h3>Best-Selling Products</h3>
+              <ul className="simple-list">
+                {(dashboard?.bestSelling || []).map((p) => <li key={p.product_name}><span>{p.product_name}</span><span>{p.units} units</span></li>)}
+                {(dashboard?.bestSelling || []).length === 0 && <li className="muted-sm">No completed demo orders yet.</li>}
               </ul>
             </div>
           </div>

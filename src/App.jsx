@@ -14,6 +14,7 @@ import DealsSection from "./components/DealsSection.jsx";
 import CombosView from "./components/CombosView.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import DemoPayPage from "./components/DemoPayPage.jsx";
+import WelcomeScreen from "./components/WelcomeScreen.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
 import {
   IconArrowUpRight,
@@ -39,6 +40,7 @@ import {
   IconSettings,
   IconShield,
   IconSidebarToggle,
+  IconStar,
   IconSparkle,
   IconSun,
   IconTag,
@@ -104,6 +106,8 @@ function App() {
     }
   });
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
   const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -166,13 +170,13 @@ function App() {
 
   // Restore session if token exists
   useEffect(() => {
-    if (!getStoredToken()) return;
+    if (!getStoredToken()) { setAuthReady(true); return; }
     apiRequest("/api/auth/me")
       .then((d) => setUser(d.user))
       .catch(() => {
         setStoredToken("");
         setUser(null);
-      });
+      }).finally(() => setAuthReady(true));
   }, []);
 
   const loadConversations = useCallback(async () => {
@@ -396,8 +400,19 @@ function App() {
     if (!trimmed || streaming) return;
 
     if (!user) {
-      setInput(trimmed);
-      setAuthModal("customer-login");
+      navigate("Chat");
+      setInput("");
+      setStreaming(true);
+      const userId = `guest-u-${Date.now()}`;
+      const botId = `guest-b-${Date.now()}`;
+      const guestRecipeIntent = /recipe|ingredients|biryani|pasta|dosa|meal|grocery list|shopping list|budget/i.test(trimmed);
+      setMessages((prev) => [...prev, { id: userId, sender: "user", content: trimmed }, { id: botId, sender: "assistant", content: "", metadata: { products: [] } }]);
+      try {
+        const result = await apiRequest("/api/guest/chat", { method: "POST", body: JSON.stringify({ content: trimmed }) });
+        setMessages((prev) => prev.map((m) => m.id === botId ? { id: botId, sender: "assistant", content: result.answer, metadata: { products: result.products || [], recipeIntent: guestRecipeIntent } } : m));
+      } catch (err) {
+        setMessages((prev) => prev.map((m) => m.id === botId ? { ...m, content: err.message || "Grovia AI is unavailable right now." } : m));
+      } finally { setStreaming(false); }
       return;
     }
 
@@ -418,9 +433,10 @@ function App() {
       }
 
       const tempBotId = `streaming-${Date.now()}`;
+      const recipeIntent = /recipe|ingredients|biryani|pasta|dosa|meal|grocery list|shopping list|budget/i.test(trimmed);
       setMessages((prev) => [
         ...(opts.regenerate ? prev : [...prev, { id: `u-${Date.now()}`, sender: "user", content: trimmed }]),
-        { id: tempBotId, sender: "assistant", content: "", metadata: { products: [] } },
+        { id: tempBotId, sender: "assistant", content: "", metadata: { products: [], recipeIntent } },
       ]);
 
       const token = getStoredToken();
@@ -457,7 +473,9 @@ function App() {
         } else if (eventName === "delta") {
           setMessages((prev) => prev.map((m) => (m.id === tempBotId ? { ...m, content: (m.content || "") + (payload.text || "") } : m)));
         } else if (eventName === "done") {
-          setMessages((prev) => prev.map((m) => (m.id === tempBotId ? payload.message : m)));
+          setMessages((prev) => prev.map((m) => (m.id === tempBotId
+            ? { ...payload.message, metadata: { ...payload.message.metadata, recipeIntent: m.metadata?.recipeIntent } }
+            : m)));
           setAiStatus("");
         } else if (eventName === "error") {
           setMessages((prev) => prev.map((m) => (m.id === tempBotId ? { ...m, content: payload.message || "Error generating response." } : m)));
@@ -554,10 +572,17 @@ function App() {
     return <DemoPayPage token={demoPayToken} />;
   }
 
+  if (authReady && !user && !guestMode) {
+    return <>
+      <WelcomeScreen onLogin={() => setAuthModal("customer-login")} onRegister={() => setAuthModal("customer-register")} onGuest={() => setGuestMode(true)} />
+      {authModal && <AuthModal key={authModal} initialMode={authModal} onClose={() => setAuthModal(null)} onSuccess={(loggedInUser) => { setUser(loggedInUser); setAuthModal(null); }} />}
+    </>;
+  }
+
   const renderMainContent = () => {
-    if (active === "Products" || active === "Shopping Cart" || active === "Orders") {
-      const tabMap = { Products: "shop", "Shopping Cart": "cart", Orders: "orders" };
-      const reverseMap = { shop: "Products", deals: "Deals", cart: "Shopping Cart", orders: "Orders" };
+    if (active === "Products" || active === "Shopping Cart" || active === "Orders" || active === "Wishlist") {
+      const tabMap = { Products: "shop", "Shopping Cart": "cart", Orders: "orders", Wishlist: "wishlist" };
+      const reverseMap = { shop: "Products", deals: "Deals", cart: "Shopping Cart", orders: "Orders", wishlist: "Wishlist" };
       return (
         <KioskView
           user={user}
@@ -734,6 +759,22 @@ function App() {
                       })}
                     </div>
                   )}
+                  {message.metadata?.recipeIntent && Array.isArray(message.metadata?.products) && message.metadata.products.length > 0 && (
+                    <div className="recipe-cart-action">
+                      <span>Matched product estimate: {formatPrice(message.metadata.products.reduce((sum, p) => sum + Number(p.discounted_price ?? p.price ?? 0), 0))}</span>
+                      <button type="button" className="btn-primary" onClick={async () => {
+                        if (!user) { setAuthModal("customer-login"); return; }
+                        try {
+                          let nextCart = cart;
+                          for (const p of message.metadata.products.filter((item) => Number(item.stock) > 0)) {
+                            nextCart = await apiRequest("/api/cart", { method: "POST", body: JSON.stringify({ product_id: p.id, quantity: 1 }) });
+                          }
+                          setCart(nextCart);
+                          showCartToast("Available recipe products added to your cart.");
+                        } catch (err) { showCartToast(err.message || "Unable to add recipe items."); }
+                      }}>Add All Available to Cart</button>
+                    </div>
+                  )}
                   {message.content && (
                     <div className="msg-actions">
                       <button type="button" onClick={() => copyMessage(message)} title="Copy response">
@@ -790,6 +831,7 @@ function App() {
     { key: "Combos", label: "Combos", icon: IconLayers },
     { key: "Shopping Cart", label: "Shopping Cart", icon: IconCart, badge: cartCount > 0 ? cartCount : null },
     { key: "Orders", label: "Orders", icon: IconPackage },
+    { key: "Wishlist", label: "Wishlist", icon: IconStar },
   ];
 
   return (

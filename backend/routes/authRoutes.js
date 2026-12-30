@@ -16,9 +16,9 @@ const authLimiter = rateLimit({
 
 const PHONE_REGEX = /^\d{10}$/;
 
-function validatePhone(raw) {
+function validatePhone(raw, required = false) {
     const cleaned = String(raw || "").trim();
-    if (!cleaned) return { value: null, error: null };
+    if (!cleaned && !required) return { value: null, error: null };
     if (!PHONE_REGEX.test(cleaned)) {
         return { value: null, error: "Phone number must be exactly 10 digits (numbers only)." };
     }
@@ -127,9 +127,9 @@ router.post("/register", authLimiter, async (req, res) => {
         const rawEmail = String(req.body?.email || "").trim().toLowerCase();
         const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(username);
         const email = rawEmail || (emailLooksValid ? username.toLowerCase() : null);
-        const fullName = String(req.body?.full_name || req.body?.fullName || username).trim();
+        const fullName = String(req.body?.full_name || req.body?.fullName || "").trim();
         const password = String(req.body?.password || "");
-        const phoneCheck = validatePhone(req.body?.phone);
+        const phoneCheck = validatePhone(req.body?.phone, true);
         if (phoneCheck.error) {
             return res.status(400).json({ success: false, message: phoneCheck.error });
         }
@@ -139,6 +139,8 @@ router.post("/register", authLimiter, async (req, res) => {
         if (!username || username.length < 3 || username.length > 60) {
             return res.status(400).json({ success: false, message: "Username must be 3–60 characters" });
         }
+        if (!fullName || fullName.length > 120) return res.status(400).json({ success: false, message: "Please enter your full name." });
+        if (!email) return res.status(400).json({ success: false, message: "Email address is required." });
         const pwError = validatePasswordStrength(password);
         if (pwError) {
             return res.status(400).json({ success: false, message: pwError });

@@ -68,6 +68,92 @@ export async function getCartSummary(userId) {
     };
 }
 
+// Persistent customer wishlist backed by the existing product catalog.
+router.get("/wishlist", requireAuth, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT p.id, p.name, p.category, p.brand, p.stock, p.description,
+                    COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS price,
+                    CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS original_price,
+                    COALESCE(m.unit, 'piece') AS unit, m.image_url, w.created_at
+             FROM wishlist_items w JOIN products p ON p.id = w.product_id
+             ${ACTIVE_DEAL_JOIN}
+             LEFT JOIN product_meta m ON m.product_id = p.id
+             WHERE w.user_id = $1 AND COALESCE(m.is_available, TRUE) = TRUE
+             ORDER BY w.created_at DESC`, [req.user.id]
+        );
+        return res.json({ success: true, products: result.rows });
+    } catch (error) {
+        console.error("Wishlist load error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to load wishlist" });
+    }
+});
+
+router.post("/wishlist/:productId", requireAuth, async (req, res) => {
+    const productId = parseInt(req.params.productId, 10);
+    if (!Number.isInteger(productId) || productId <= 0) return res.status(400).json({ success: false, message: "Invalid product ID" });
+    try {
+        const result = await pool.query(
+            `INSERT INTO wishlist_items (user_id, product_id) SELECT $1, p.id FROM products p
+             WHERE p.id = $2 AND COALESCE((SELECT is_available FROM product_meta WHERE product_id = p.id), TRUE)
+             ON CONFLICT (user_id, product_id) DO NOTHING RETURNING product_id`, [req.user.id, productId]
+        );
+        if (result.rowCount === 0) {
+            const exists = await pool.query("SELECT id FROM products WHERE id = $1", [productId]);
+            if (!exists.rowCount) return res.status(404).json({ success: false, message: "Product not found" });
+        }
+        return res.status(201).json({ success: true, product_id: productId });
+    } catch (error) {
+        console.error("Wishlist add error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to save favourite" });
+    }
+});
+
+router.delete("/wishlist/:productId", requireAuth, async (req, res) => {
+    const productId = parseInt(req.params.productId, 10);
+    try {
+        await pool.query("DELETE FROM wishlist_items WHERE user_id = $1 AND product_id = $2", [req.user.id, productId]);
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("Wishlist remove error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to remove favourite" });
+    }
+});
+
+router.post("/orders/:id/reorder", requireAuth, async (req, res) => {
+    const orderId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(orderId) || orderId <= 0) return res.status(400).json({ success: false, message: "Invalid order ID" });
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        const order = await client.query("SELECT id FROM orders WHERE id = $1 AND user_id = $2", [orderId, req.user.id]);
+        if (!order.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ success: false, message: "Order not found" }); }
+        const items = await client.query(
+            `SELECT oi.product_id, oi.quantity, p.stock, COALESCE(m.is_available, TRUE) AS is_available
+             FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
+             LEFT JOIN product_meta m ON m.product_id = p.id WHERE oi.order_id = $1`, [orderId]
+        );
+        const added = [];
+        const unavailable = [];
+        for (const item of items.rows) {
+            if (!item.product_id || !item.is_available || Number(item.stock) <= 0) { unavailable.push(item.product_id); continue; }
+            const quantity = Math.min(Number(item.quantity), Number(item.stock));
+            await client.query(
+                `INSERT INTO cart_items (user_id, product_id, quantity) VALUES ($1, $2, $3)
+                 ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, $4)`,
+                [req.user.id, item.product_id, quantity, Number(item.stock)]
+            );
+            added.push(item.product_id);
+        }
+        await client.query("COMMIT");
+        return res.json({ success: true, added_count: added.length, unavailable_count: unavailable.length, cart: await getCartSummary(req.user.id) });
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Reorder error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to reorder these products" });
+    } finally { client.release(); }
+});
+
 // Cart endpoints
 router.get("/cart", requireAuth, async (req, res) => {
     try {
@@ -333,7 +419,7 @@ router.get("/admin/orders", requireAdmin, async (req, res) => {
 router.patch("/admin/orders/:id", requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id, 10);
     const status = String(req.body?.status || "").trim();
-    const allowed = ["placed", "confirmed", "packed", "shipped", "delivered", "cancelled"];
+    const allowed = ["placed", "confirmed", "packed", "ready_for_pickup", "out_for_delivery", "shipped", "delivered", "completed", "cancelled"];
     if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({ success: false, message: "Invalid order ID" });
     }

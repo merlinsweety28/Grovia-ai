@@ -309,7 +309,7 @@ router.get("/products/:id", async (req, res) => {
             return res.status(404).json({ success: false, message: "Product not found" });
         }
         const reviewsRes = await pool.query(
-            `SELECT r.id, r.rating, r.comment, r.created_at, r.updated_at, u.full_name AS author_name
+            `SELECT r.id, r.rating, r.comment, r.verified_purchase, r.created_at, r.updated_at, u.full_name AS author_name
              FROM product_reviews r
              JOIN app_users u ON u.id = r.user_id
              WHERE r.product_id = $1 AND r.is_hidden = FALSE
@@ -494,7 +494,7 @@ router.delete("/products/:id", requireAdmin, async (req, res) => {
     }
 });
 
-// POST /api/products/:id/reviews (Authenticated customer/admin)
+// POST /api/products/:id/reviews (verified purchasers only)
 router.post("/products/:id/reviews", requireAuth, async (req, res) => {
     const productId = parseInt(req.params.id, 10);
     const rating = parseInt(req.body?.rating, 10);
@@ -506,6 +506,7 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
         return res.status(400).json({ success: false, message: "Rating must be an integer from 1 to 5" });
     }
+    if (req.user.role !== "customer") return res.status(403).json({ success: false, message: "Only customers can submit product reviews" });
 
     try {
         const exists = await pool.query("SELECT id FROM products WHERE id = $1", [productId]);
@@ -513,16 +514,27 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
             return res.status(404).json({ success: false, message: "Product not found" });
         }
 
+        const purchase = await pool.query(
+            `SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id
+             WHERE o.user_id = $1 AND oi.product_id = $2
+               AND o.payment_status IN ('paid', 'simulated_success', 'demo_cash')
+               AND o.status NOT IN ('payment_failed', 'cancelled')
+             ORDER BY o.created_at DESC LIMIT 1`, [req.user.id, productId]
+        );
+        if (!purchase.rowCount) return res.status(403).json({ success: false, message: "A completed purchase is required before reviewing this product." });
+
         const result = await pool.query(
-            `INSERT INTO product_reviews (product_id, user_id, rating, comment, updated_at)
-             VALUES ($1, $2, $3, $4, NOW())
+            `INSERT INTO product_reviews (product_id, user_id, order_id, verified_purchase, rating, comment, updated_at)
+             VALUES ($1, $2, $3, TRUE, $4, $5, NOW())
              ON CONFLICT (product_id, user_id) DO UPDATE SET
+                 order_id = EXCLUDED.order_id,
+                 verified_purchase = TRUE,
                  rating = EXCLUDED.rating,
                  comment = EXCLUDED.comment,
                  is_hidden = FALSE,
                  updated_at = NOW()
              RETURNING *`,
-            [productId, req.user.id, rating, comment]
+            [productId, req.user.id, purchase.rows[0].id, rating, comment]
         );
         return res.status(201).json({ success: true, review: result.rows[0] });
     } catch (error) {
@@ -534,7 +546,7 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
 // Admin Dashboard summary
 router.get("/admin/dashboard", requireAdmin, async (req, res) => {
     try {
-        const [prodCount, catCount, custCount, orderCount, lowStockCount, discountedCount, recentUpdates, recentOrders, lowStockList] =
+        const [prodCount, catCount, custCount, orderCount, lowStockCount, discountedCount, recentUpdates, recentOrders, lowStockList, salesSummary, bestSelling] =
             await Promise.all([
                 pool.query("SELECT COUNT(*)::int AS total FROM products"),
                 pool.query("SELECT COUNT(DISTINCT category)::int AS total FROM products WHERE category IS NOT NULL"),
@@ -563,6 +575,21 @@ router.get("/admin/dashboard", requireAdmin, async (req, res) => {
                      ORDER BY COALESCE(stock, 0) ASC, id ASC
                      LIMIT 8`
                 ),
+                pool.query(
+                    `SELECT
+                       COALESCE(SUM(total) FILTER (WHERE created_at::date = CURRENT_DATE), 0)::numeric(12,2) AS today,
+                       COALESCE(SUM(total) FILTER (WHERE created_at >= date_trunc('month', NOW())), 0)::numeric(12,2) AS month,
+                       COALESCE(SUM(total), 0)::numeric(12,2) AS all_time
+                     FROM orders WHERE payment_status IN ('paid', 'simulated_success', 'demo_cash')
+                       AND status NOT IN ('payment_failed', 'cancelled')`
+                ),
+                pool.query(
+                    `SELECT oi.product_name, SUM(oi.quantity)::int AS units, SUM(oi.line_total)::numeric(12,2) AS value
+                     FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                     WHERE o.payment_status IN ('paid', 'simulated_success', 'demo_cash')
+                       AND o.status NOT IN ('payment_failed', 'cancelled')
+                     GROUP BY oi.product_name ORDER BY units DESC, value DESC LIMIT 5`
+                ),
             ]);
 
         return res.json({
@@ -574,10 +601,14 @@ router.get("/admin/dashboard", requireAdmin, async (req, res) => {
                 totalOrders: orderCount.rows[0].total,
                 lowStockProducts: lowStockCount.rows[0].total,
                 discountedProducts: discountedCount.rows[0].total,
+                totalSales: Number(salesSummary.rows[0].all_time),
+                dailySales: Number(salesSummary.rows[0].today),
+                monthlySales: Number(salesSummary.rows[0].month),
             },
             recentUpdates: recentUpdates.rows,
             recentOrders: recentOrders.rows,
             lowStockList: lowStockList.rows,
+            bestSelling: bestSelling.rows,
         });
     } catch (error) {
         console.error("Admin dashboard error:", error.message);

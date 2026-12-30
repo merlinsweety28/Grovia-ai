@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { ACTIVE_DEAL_JOIN } from "./dealRoutes.js";
 
 const router = express.Router();
 
@@ -224,6 +225,16 @@ router.get("/budget", requireAuth, async (req, res) => {
             [suggestionCap]
         );
 
+        let suggestedTotal = 0;
+        const suggestedList = [];
+        for (const product of affordableRes.rows) {
+            const price = Number(product.discounted_price ?? product.price ?? 0);
+            if (price > 0 && suggestedTotal + price <= suggestionCap) {
+                suggestedList.push({ ...product, suggested_quantity: 1, estimated_line_total: Number(price.toFixed(2)) });
+                suggestedTotal += price;
+            }
+        }
+
         return res.json({
             success: true,
             budget: {
@@ -236,11 +247,68 @@ router.get("/budget", requireAuth, async (req, res) => {
                 remaining: Number((monthlyBudget - totalPlanned).toFixed(2)),
             },
             suggestions: affordableRes.rows,
+            suggested_list: suggestedList,
+            suggested_total: Number(suggestedTotal.toFixed(2)),
+            suggested_within_remaining_budget: suggestedTotal <= Math.max(0, remaining),
         });
     } catch (error) {
         console.error("Get budget error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to load budget planner" });
     }
+});
+
+router.post("/budget/add-suggestions", requireAuth, async (req, res) => {
+    const itemIds = Array.isArray(req.body?.product_ids) ? [...new Set(req.body.product_ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))] : [];
+    if (!itemIds.length) return res.status(400).json({ success: false, message: "Select at least one suggested product." });
+    const client = await pool.connect();
+    try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [req.user.id]);
+        const budgetRow = await client.query("SELECT monthly_budget FROM budgets WHERE user_id = $1", [req.user.id]);
+        const monthlyBudget = Number(budgetRow.rows[0]?.monthly_budget ?? 2000);
+        const commitment = await client.query(
+            `SELECT
+               (SELECT COALESCE(SUM(i.quantity * COALESCE(m.discounted_price,p.price,i.estimated_price,0)),0)
+                FROM shopping_list_items i JOIN shopping_lists l ON l.id=i.list_id
+                LEFT JOIN products p ON p.id=i.product_id LEFT JOIN product_meta m ON m.product_id=i.product_id
+                WHERE l.user_id=$1 AND i.is_purchased=FALSE) AS list_spend,
+               (SELECT COALESCE(SUM(c.quantity * COALESCE(m.discounted_price,p.price)),0)
+                FROM cart_items c JOIN products p ON p.id=c.product_id LEFT JOIN product_meta m ON m.product_id=c.product_id
+                WHERE c.user_id=$1) AS cart_spend,
+               (SELECT COALESCE(SUM(total),0) FROM orders WHERE user_id=$1
+                AND created_at>=date_trunc('month',NOW()) AND status<>'cancelled') AS order_spend`, [req.user.id]
+        );
+        const committed = Object.values(commitment.rows[0]).reduce((sum, value) => sum + Number(value || 0), 0);
+        const budgetCap = Math.max(0, monthlyBudget - committed);
+        const rows = await client.query(
+            `SELECT p.id, p.stock, COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS price,
+                    COALESCE(m.is_available, TRUE) AS is_available
+             FROM products p ${ACTIVE_DEAL_JOIN} LEFT JOIN product_meta m ON m.product_id = p.id
+             WHERE p.id = ANY($1::int[]) FOR UPDATE OF p`, [itemIds]
+        );
+        if (rows.rowCount !== itemIds.length || rows.rows.some((p) => !p.is_available || Number(p.stock) < 1)) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: "Some suggested products are no longer available. Refresh the planner and retry." });
+        }
+        const estimatedTotal = rows.rows.reduce((sum, p) => sum + Number(p.price), 0);
+        if (estimatedTotal > budgetCap) {
+            await client.query("ROLLBACK");
+            return res.status(409).json({ success: false, message: `Current prices total ${estimatedTotal.toFixed(2)}, above your current remaining budget ${budgetCap.toFixed(2)}. Refresh your plan.` });
+        }
+        for (const item of rows.rows) {
+            await client.query(
+                `INSERT INTO cart_items (user_id, product_id, quantity) VALUES ($1, $2, 1)
+                 ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = LEAST(cart_items.quantity + 1, $3)`,
+                [req.user.id, item.id, item.stock]
+            );
+        }
+        await client.query("COMMIT");
+        return res.json({ success: true, estimated_total: Number(estimatedTotal.toFixed(2)) });
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error("Add budget suggestions error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to add the suggested list to your cart." });
+    } finally { client.release(); }
 });
 
 router.put("/budget", requireAuth, async (req, res) => {

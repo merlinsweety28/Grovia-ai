@@ -180,7 +180,7 @@ export function ShoppingListPanel({ user, onRequireAuth }) {
   );
 }
 
-export function BudgetPanel({ user, onRequireAuth }) {
+export function BudgetPanel({ user, onRequireAuth, onAskAI, onCartChange }) {
   const [data, setData] = useState(null);
   const [inputBudget, setInputBudget] = useState("2000");
   const [error, setError] = useState("");
@@ -277,8 +277,21 @@ export function BudgetPanel({ user, onRequireAuth }) {
         </>
       )}
 
+      {data?.suggested_list?.length > 0 && <div className="panel-card budget-ai-plan">
+        <div className="panel-head-row"><div><h3>Suggested Grocery List</h3><small className="muted-sm">Live prices · within your remaining monthly budget</small></div><strong className="md-price">Estimate {formatPrice(data.suggested_total)}</strong></div>
+        <ul className="simple-list">{data.suggested_list.map((item) => <li key={item.id}><span>{item.name} × {item.suggested_quantity}</span><span>{formatPrice(item.estimated_line_total)}</span></li>)}</ul>
+        <button type="button" className="btn-primary" disabled={!data.suggested_within_remaining_budget} onClick={async () => {
+          try {
+            await apiRequest("/api/budget/add-suggestions", { method: "POST", body: JSON.stringify({ product_ids: data.suggested_list.map((item) => item.id), budget_cap: Math.max(0, Number(b?.remaining || 0)) }) });
+            onCartChange?.(await apiRequest("/api/cart"));
+            setNotice("Suggested products added to your cart within the remaining budget.");
+            await load();
+          } catch (err) { setError(err.message); }
+        }}>Add Suggested List to Cart</button>
+      </div>}
+
       <div className="panel-card">
-        <h3>Affordable Suggestions (Live from Neon)</h3>
+        <div className="panel-head-row"><h3>Affordable Suggestions (Live from Neon)</h3><button type="button" className="catalog-btn-sm" onClick={() => onAskAI?.(`Create a practical grocery list from Grovia's live catalogue for a total budget of ₹${inputBudget}. Recommend products and quantities, calculate the estimated total, and clearly report any unavailable ingredients. Never exceed the budget.`)}>Ask Grovia AI</button></div>
         <div className="mini-prod-grid">
           {(data?.suggestions || []).map((p) => (
             <div key={p.id} className="mini-prod-card">
@@ -288,6 +301,14 @@ export function BudgetPanel({ user, onRequireAuth }) {
                 <strong className="md-price">{formatPrice(p.discounted_price ?? p.price)}</strong>
                 <small className="muted-sm">Stock: {p.stock}</small>
               </div>
+              <button type="button" className="catalog-btn-sm" disabled={Number(p.discounted_price ?? p.price) > Number(b?.remaining ?? 0)} onClick={async () => {
+                try {
+                  const cart = await apiRequest("/api/cart", { method: "POST", body: JSON.stringify({ product_id: p.id, quantity: 1 }) });
+                  onCartChange?.(cart);
+                  await load();
+                  setNotice(`${p.name} added. Current suggestion stays within your remaining budget.`);
+                } catch (err) { setError(err.message); }
+              }}>Add 1 to Cart</button>
             </div>
           ))}
         </div>

@@ -372,7 +372,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
                   {detail.reviews.map((r) => (
                     <li key={r.id}>
                       <div>
-                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>
+                        <strong>{r.author_name}</strong> · <span className="rating-pill"><IconStar size={12} /> {r.rating}</span>{r.verified_purchase && <small className="verified-review">Verified purchase</small>}
                         <div className="muted-sm">{r.comment}</div>
                       </div>
                       <small className="muted-sm">{formatDate(r.updated_at)}</small>
