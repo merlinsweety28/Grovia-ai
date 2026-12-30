@@ -319,8 +319,10 @@ router.post("/payments/create-order", requireAuth, async (req, res) => {
     // Server-side cart calculation from live Neon PostgreSQL products & deals
     const cartRes = await client.query(
       `SELECT c.product_id, c.quantity, p.name, p.stock,
-              COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
-              CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
+              CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW()
+                   THEN c.promotion_discounted_price ELSE COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) END AS effective_price,
+              CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW()
+                   THEN c.promotion_original_price WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
               COALESCE(m.is_available, TRUE) AS is_available
        FROM cart_items c
        JOIN products p ON p.id = c.product_id

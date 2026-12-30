@@ -2,6 +2,7 @@ import express from "express";
 import pool from "../db.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { ACTIVE_DEAL_JOIN } from "./dealRoutes.js";
+import { resolvePredefinedPromotion } from "../utils/predefinedPromotions.js";
 
 const router = express.Router();
 
@@ -9,9 +10,14 @@ export async function getCartSummary(userId) {
     const res = await pool.query(
         `SELECT c.product_id, c.quantity, c.added_at,
                 p.name, p.category,
-                COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
-                CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
-                COALESCE(ad.deal_discount_percentage, 0) AS discount_percentage,
+                CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW()
+                     THEN c.promotion_discounted_price ELSE COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) END AS effective_price,
+                CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW()
+                     THEN c.promotion_original_price WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
+                CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW()
+                     THEN ROUND((c.promotion_original_price-c.promotion_discounted_price)/NULLIF(c.promotion_original_price,0)*100,2)
+                     ELSE COALESCE(ad.deal_discount_percentage, 0) END AS discount_percentage,
+                CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW() THEN c.promotion_code ELSE NULL END AS promotion_code,
                 p.stock, p.brand,
                 COALESCE(m.unit, 'piece') AS unit, m.image_url,
                 COALESCE(m.is_available, TRUE) AS is_available
@@ -171,6 +177,11 @@ router.post("/cart", requireAuth, async (req, res) => {
     if (!Number.isInteger(productId) || productId <= 0) {
         return res.status(400).json({ success: false, message: "Valid product_id is required" });
     }
+    const promotionCode = req.body?.promotion_code ? String(req.body.promotion_code).trim() : "";
+    const promotion = promotionCode ? resolvePredefinedPromotion(promotionCode, productId) : null;
+    if (promotionCode && !promotion) {
+        return res.status(400).json({ success: false, message: "This promotion is invalid or has expired. Refresh Active Deals and try again." });
+    }
     try {
         const prodRes = await pool.query(
             `SELECT p.id, p.stock, COALESCE(m.is_available, TRUE) AS is_available
@@ -196,12 +207,24 @@ router.post("/cart", requireAuth, async (req, res) => {
             return res.status(400).json({ success: false, message: `Only ${prod.stock} units available in stock` });
         }
 
-        await pool.query(
-            `INSERT INTO cart_items (user_id, product_id, quantity, added_at)
-             VALUES ($1, $2, $3, NOW())
-             ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = $3`,
-            [req.user.id, productId, newQty]
-        );
+        if (promotion) {
+            await pool.query(
+                `INSERT INTO cart_items (user_id, product_id, quantity, added_at, promotion_code,
+                                         promotion_original_price, promotion_discounted_price, promotion_expires_at)
+                 VALUES ($1, $2, $3, NOW(), $4, $5, $6, $7)
+                 ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = $3,
+                   promotion_code = $4, promotion_original_price = $5,
+                   promotion_discounted_price = $6, promotion_expires_at = $7`,
+                [req.user.id, productId, newQty, promotionCode, promotion.originalPrice, promotion.discountedPrice, promotion.expiresAt]
+            );
+        } else {
+            await pool.query(
+                `INSERT INTO cart_items (user_id, product_id, quantity, added_at)
+                 VALUES ($1, $2, $3, NOW())
+                 ON CONFLICT (user_id, product_id) DO UPDATE SET quantity = $3`,
+                [req.user.id, productId, newQty]
+            );
+        }
 
         const summary = await getCartSummary(req.user.id);
         return res.json({ success: true, ...summary });

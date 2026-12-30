@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest, formatDate, formatDiscountLabel, formatPrice, getProductPricing } from "../lib/api.js";
 import ProductImage from "./ProductImage.jsx";
 import { IconCart, IconCheck, IconClock, IconClose, IconSearch, IconSparkle, IconStar, IconTag } from "./Icons.jsx";
+import { PREDEFINED_PROMOTIONS, isPromotionActive } from "../data/predefinedPromotions.js";
 
 const DEAL_SECTIONS = [
-  { key: "all", label: "All Active Deals", desc: "Every live promotional offer selected by the administrator." },
+  { key: "all", label: "All Active Deals", desc: "Fresh savings from Grovia and current administrator promotions." },
   { key: "hot_deal", label: "Today's Hot Deals", desc: "Top hand-picked savings active today." },
   { key: "flash_sale", label: "Flash Sales", desc: "Fast-moving price drops expiring soon." },
   { key: "bestseller", label: "Bestselling Deals", desc: "Most popular discounted essentials." },
@@ -84,7 +85,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
     loadDeals();
   }, [loadDeals, refreshKey]);
 
-  const addToCart = async (productId, productName) => {
+  const addToCart = async (productId, productName, promotionCode = "") => {
     if (!user) {
       onOpenAuth("customer-login");
       return;
@@ -94,7 +95,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
     try {
       const data = await apiRequest("/api/cart", {
         method: "POST",
-        body: JSON.stringify({ product_id: productId, quantity: 1 }),
+        body: JSON.stringify({ product_id: productId, quantity: 1, ...(promotionCode ? { promotion_code: promotionCode } : {}) }),
       });
       setAddedId(productId);
       setTimeout(() => setAddedId((prev) => (prev === productId ? null : prev)), 1500);
@@ -140,6 +141,14 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
   };
 
   const currentSection = DEAL_SECTIONS.find((s) => s.key === activeDealType) || DEAL_SECTIONS[0];
+  const featuredPromotions = PREDEFINED_PROMOTIONS
+    .filter((offer) => isPromotionActive(offer))
+    .filter((offer) => activeDealType === "all" || offer.dealType === activeDealType)
+    .filter((offer) => !category || offer.category.toLowerCase() === category.toLowerCase())
+    .filter((offer) => !search.trim() || `${offer.name} ${offer.category} ${offer.badge}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .filter((offer) => maxPrice === "" || offer.discountedPrice <= Number(maxPrice));
+  const shownTotal = total + featuredPromotions.length;
+  const visibleCategories = [...new Set([...categories, "Personal Care"])].sort();
 
   return (
     <div className={embedded ? "deals-embedded" : "catalog-wrap page-enter"}>
@@ -147,13 +156,13 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         <div className="catalog-header">
           <div>
             <span className="eyebrow">
-              <IconSparkle size={12} className="spark" /> GROVIA OFFERS <i /> ADMIN-CURATED PROMOTIONS
+              <IconSparkle size={12} className="spark" /> GROVIA OFFERS <i /> LIVE GROCERY PROMOTIONS
             </span>
             <h2>{currentSection.label}</h2>
             <p className="section-subtitle">{currentSection.desc}</p>
           </div>
           <span className="discount-count-pill">
-            <IconTag size={14} /> {total.toLocaleString("en-IN")} {total === 1 ? "active deal" : "active deals"}
+              <IconTag size={14} /> {shownTotal.toLocaleString("en-IN")} {shownTotal === 1 ? "active deal" : "active deals"}
           </span>
         </div>
       )}
@@ -189,7 +198,7 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         </div>
         <select className="catalog-select" value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }}>
           <option value="">All Categories</option>
-          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          {visibleCategories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <input
           className="catalog-input deals-budget-input"
@@ -209,6 +218,26 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
         </select>
       </div>
 
+      {featuredPromotions.length > 0 && <section className="featured-deals-block" aria-label="Grovia featured grocery promotions">
+        <div className="featured-deals-heading"><div><span className="eyebrow"><IconSparkle size={12} className="spark" /> GROVIA PICKS <i /> ACTIVE PROMOTIONS</span><h3>Fresh Picks, Better Prices</h3><p className="section-subtitle">Offer dates {formatDate(featuredPromotions[0].startsAt)} – {formatDate(featuredPromotions[0].expiresAt)}</p></div><span className="discount-count-pill">{featuredPromotions.length} active offers</span></div>
+        <div className="catalog-grid">
+          {featuredPromotions.map((offer) => <article key={offer.code} className="product-card deal-card featured-promo-card">
+            <button type="button" className="product-img-wrap product-img-btn" onClick={() => openDetail(offer.productId)} aria-label={`View ${offer.name}`}>
+              <ProductImage product={{ id: offer.productId, name: offer.name, category: offer.imageCategory }} alt={offer.name} />
+              <span className="discount-badge deal-card-badge">{formatDiscountLabel(offer.discountPercent)}</span>
+            </button>
+            <div className="product-card-body">
+              <div className="product-top"><span className="product-category">{offer.category}</span><span className="promo-offer-badge">{offer.badge}</span></div>
+              <h3 className="product-title" onClick={() => openDetail(offer.productId)}>{offer.name}</h3>
+              <div className="deal-expiry-row"><IconClock size={12} /><span>Active {formatDate(offer.startsAt)} – {formatDate(offer.expiresAt)}</span></div>
+              <footer className="product-footer"><div className="product-price-col"><div className="price-inline"><strong className="product-price">{formatPrice(offer.discountedPrice)}</strong><s className="strike-price">{formatPrice(offer.originalPrice)}</s></div><span className="deal-savings">Save {formatPrice(offer.originalPrice - offer.discountedPrice)}</span></div>
+                <button type="button" className={`btn-add-cart ${addedId === offer.productId ? "is-added" : ""}`} onClick={() => addToCart(offer.productId, offer.name, offer.code)}>{addedId === offer.productId ? <><IconCheck size={14} /> Added</> : <><IconCart size={14} /> Add</>}</button>
+              </footer>
+            </div>
+          </article>)}
+        </div>
+      </section>}
+
       {loading ? (
         <div className="catalog-grid">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -220,12 +249,12 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
             </div>
           ))}
         </div>
-      ) : deals.length === 0 ? (
+      ) : deals.length === 0 && featuredPromotions.length === 0 ? (
         <div className="panel-card center-empty">
           <IconTag size={32} className="empty-svg" />
           <h3>No active deals in {currentSection.label}</h3>
           <p className="muted-sm">
-            Only products explicitly promoted by an administrator with an active, non-expired date window appear here. Normal products always display their original prices.
+            No promotions match these filters. Grovia featured offers and administrator promotions remain independent.
           </p>
           {(search || category || maxPrice !== "" || activeDealType !== "all") && (
             <button
@@ -237,7 +266,9 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
             </button>
           )}
         </div>
-      ) : (
+      ) : deals.length > 0 ? (
+        <>
+        {featuredPromotions.length > 0 && <h3 className="admin-deals-subheading">Administrator promotions</h3>}
         <div className="catalog-grid">
           {deals.map((p) => {
             const pricing = getProductPricing(p);
@@ -295,7 +326,8 @@ export default function DealsSection({ user, onOpenAuth, embedded = false, onOpe
             );
           })}
         </div>
-      )}
+        </>
+      ) : null}
 
       {total > pageLimit && (
         <div className="catalog-pagination">
