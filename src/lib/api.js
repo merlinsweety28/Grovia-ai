@@ -77,16 +77,16 @@ export function parseStoredTokenPayload() {
 
 export async function apiRequest(path, options = {}) {
   const token = getStoredToken();
-  const { timeoutMs = 20000, signal: externalSignal, ...fetchOptions } = options;
+  const { timeoutMs = 0, signal: externalSignal, ...fetchOptions } = options;
   const headers = {
     "Content-Type": "application/json",
     ...(fetchOptions.headers || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const controller = new AbortController();
-  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  if (externalSignal) {
+  const controller = timeoutMs > 0 ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  if (controller && externalSignal) {
     if (externalSignal.aborted) controller.abort();
     else externalSignal.addEventListener("abort", () => controller.abort(), { once: true });
   }
@@ -96,7 +96,7 @@ export async function apiRequest(path, options = {}) {
     res = await fetch(`${API_BASE_URL}${path}`, {
       ...fetchOptions,
       headers,
-      signal: controller.signal,
+      ...(controller ? { signal: controller.signal } : externalSignal ? { signal: externalSignal } : {}),
     });
   } catch (fetchErr) {
     if (timer) clearTimeout(timer);

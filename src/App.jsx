@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./theme.css";
 import "./grovia-features.css";
@@ -7,16 +7,15 @@ import AnimatedBackground from "./components/AnimatedBackground.jsx";
 import ProductImage from "./components/ProductImage.jsx";
 import MarkdownView from "./components/MarkdownView.jsx";
 import AuthModal from "./components/AuthModal.jsx";
+import SettingsModal from "./components/SettingsModal.jsx";
+import AdminDashboard from "./components/AdminDashboard.jsx";
+import KioskView from "./components/KioskView.jsx";
+import DealsSection from "./components/DealsSection.jsx";
+import CombosView from "./components/CombosView.jsx";
+import CartDrawer from "./components/CartDrawer.jsx";
+import DemoPayPage from "./components/DemoPayPage.jsx";
 import LoginPage from "./components/LoginPage.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
-
-const SettingsModal = lazy(() => import("./components/SettingsModal.jsx"));
-const AdminDashboard = lazy(() => import("./components/AdminDashboard.jsx"));
-const KioskView = lazy(() => import("./components/KioskView.jsx"));
-const DealsSection = lazy(() => import("./components/DealsSection.jsx"));
-const CombosView = lazy(() => import("./components/CombosView.jsx"));
-const CartDrawer = lazy(() => import("./components/CartDrawer.jsx"));
-const DemoPayPage = lazy(() => import("./components/DemoPayPage.jsx"));
 import {
   IconArrowUpRight,
   IconBox,
@@ -103,15 +102,6 @@ const PATH_TO_VIEW = Object.fromEntries(
 );
 
 const ADMIN_ONLY_VIEWS = new Set(["Admin"]);
-const AUTH_REQUIRED_VIEWS = new Set([
-  "Shopping Cart",
-  "Orders",
-  "Wishlist",
-  "Shopping Lists",
-  "Budget Planner",
-  "Pantry Management",
-  "Admin",
-]);
 
 function getViewFromLocation() {
   try {
@@ -386,11 +376,6 @@ function App() {
       }
       return;
     }
-    if (AUTH_REQUIRED_VIEWS.has(view) && !user) {
-      setMobileNavOpen(false);
-      setAuthModal("customer-login");
-      return;
-    }
     setActive(view);
     setMobileNavOpen(false);
     syncBrowserUrl(VIEW_TO_PATH[view] || "/store");
@@ -406,12 +391,6 @@ function App() {
       const view = getViewFromLocation();
       if (!view) return;
       if (ADMIN_ONLY_VIEWS.has(view) && user?.role !== "admin") {
-        const fallback = "Products";
-        setActive(fallback);
-        syncBrowserUrl(VIEW_TO_PATH[fallback], true);
-        return;
-      }
-      if (AUTH_REQUIRED_VIEWS.has(view) && !user) {
         const fallback = "Products";
         setActive(fallback);
         syncBrowserUrl(VIEW_TO_PATH[fallback], true);
@@ -724,11 +703,7 @@ function App() {
 
   // Dedicated mobile-friendly demo payment confirmation page (opened by scanning QR code)
   if (demoPayToken) {
-    return (
-      <Suspense fallback={<div className="grovia-login-page" />}>
-        <DemoPayPage token={demoPayToken} />
-      </Suspense>
-    );
+    return <DemoPayPage token={demoPayToken} />;
   }
 
   if (!user && !guestMode) {
@@ -1250,9 +1225,7 @@ function App() {
 
         <section className={`content ${(messages.length > 0 && active === "Chat") || active !== "Chat" ? "chat-mode" : ""}`}>
           <div key={active} className="view-transition">
-            <Suspense fallback={<div className="panel-card center-empty" style={{ margin: "40px auto", maxWidth: 420 }}><p className="muted-sm">Loading view...</p></div>}>
-              {renderMainContent()}
-            </Suspense>
+            {renderMainContent()}
           </div>
         </section>
 
@@ -1297,34 +1270,30 @@ function App() {
       )}
 
       {settingsOpen && (
-        <Suspense fallback={null}>
-          <SettingsModal
-            user={user}
-            theme={theme}
-            onToggleTheme={toggleTheme}
-            onUserUpdate={setUser}
-            onLogout={handleLogout}
-            onOpenAuth={(m) => setAuthModal(m)}
-            onClose={() => setSettingsOpen(false)}
-          />
-        </Suspense>
+        <SettingsModal
+          user={user}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onUserUpdate={setUser}
+          onLogout={handleLogout}
+          onOpenAuth={(m) => setAuthModal(m)}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
 
       {(active === "Products" || active === "Deals" || active === "Combos") && (
-        <Suspense fallback={null}>
-          <CartDrawer
-            user={user}
-            cart={cart}
-            open={cartDrawerOpen}
-            onToggle={() => setCartDrawerOpen((v) => !v)}
-            onClose={() => setCartDrawerOpen(false)}
-            onUpdateQty={handleCartUpdateQty}
-            onRemoveItem={handleCartRemoveItem}
-            onViewCart={handleViewFullCart}
-            onOpenAuth={(m) => setAuthModal(m)}
-            busyId={cartBusyId}
-          />
-        </Suspense>
+        <CartDrawer
+          user={user}
+          cart={cart}
+          open={cartDrawerOpen}
+          onToggle={() => setCartDrawerOpen((v) => !v)}
+          onClose={() => setCartDrawerOpen(false)}
+          onUpdateQty={handleCartUpdateQty}
+          onRemoveItem={handleCartRemoveItem}
+          onViewCart={handleViewFullCart}
+          onOpenAuth={(m) => setAuthModal(m)}
+          busyId={cartBusyId}
+        />
       )}
 
       {cartToast && (
