@@ -1074,15 +1074,6 @@ kbd {
 ========================================== */
 
 @media (max-width: 1000px) {
-  .sidebar {
-    width: 220px;
-  }
-
-  .main {
-    margin-left: 220px;
-    width: calc(100% - 220px);
-  }
-
   .content {
     padding-left: 22px;
     padding-right: 22px;
@@ -1106,43 +1097,6 @@ kbd {
 }
 
 @media (max-width: 700px) {
-  .sidebar {
-    width: 62px;
-    padding: 19px 8px 12px;
-    align-items: center;
-  }
-
-  .lockup {
-    margin: 0 0 24px;
-    padding: 0;
-  }
-
-  .brand-copy,
-  .new-chat:not(span),
-  .new-chat kbd,
-  .nav-group,
-  .sidebar-footer > .nav-item,
-  .profile {
-    display: none;
-  }
-
-  .new-chat {
-    width: 40px;
-    height: 39px;
-    padding: 0;
-    justify-content: center;
-    font-size: 0;
-  }
-
-  .new-chat > span {
-    font-size: 20px;
-  }
-
-  .main {
-    margin-left: 62px;
-    width: calc(100% - 62px);
-  }
-
   .topbar {
     height: 55px;
     padding: 0 14px;

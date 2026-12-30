@@ -797,6 +797,8 @@
 
 .view-transition {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   justify-content: center;
   animation: pageReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1300,11 +1302,21 @@
    CATALOG, PRODUCT CARDS, SPOTLIGHT & FILTERS
    ================================================================ */
 .catalog-wrap {
-  width: min(100%, 1240px);
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.deals-embedded {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .catalog-header {
@@ -1347,11 +1359,14 @@
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 
 .search-input-wrap {
   position: relative;
-  flex: 1 1 260px;
+  flex: 1 1 220px;
+  min-width: 0;
 }
 
 .search-icon {
@@ -1503,12 +1518,15 @@
 /* Main Product Grid & Cards */
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
+  width: 100%;
+  min-width: 0;
 }
 
 .product-card {
   position: relative;
+  min-width: 0;
   padding: 0;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
@@ -1626,6 +1644,7 @@
   flex-direction: column;
   gap: 6px;
   flex: 1;
+  min-width: 0;
 }
 
 .product-top {
@@ -1687,12 +1706,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .product-price-col {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
 }
 
 .price-inline {
@@ -2293,8 +2315,12 @@
    HORIZONTAL SCROLLABLE CATEGORY CHIPS, DEAL EXPIRY & ADMIN DEALS
    ================================================================ */
 .category-chips-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
+  overflow-y: hidden;
   padding-bottom: 6px;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
@@ -2711,24 +2737,33 @@
 }
 
 .main {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: calc(100% - var(--sidebar-w));
   height: 100vh;
   max-height: 100vh;
   overflow: hidden;
   transition:
     margin-left 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .topbar {
   position: relative;
   flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
 }
 
 .content {
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
+  padding: 20px 24px 28px;
 }
 
 .composer-wrap {
@@ -2768,6 +2803,7 @@
   .app.sidebar-is-collapsed .main {
     margin-left: var(--sidebar-w-collapsed);
     width: calc(100% - var(--sidebar-w-collapsed));
+    max-width: calc(100% - var(--sidebar-w-collapsed));
   }
 
   .app.sidebar-is-collapsed .sidebar-brand-row {
@@ -2859,5 +2895,10 @@
   }
   .sidebar {
     width: min(86vw, 280px) !important;
+  }
+  .main {
+    margin-left: 0;
+    width: 100%;
+    max-width: 100%;
   }
 }
