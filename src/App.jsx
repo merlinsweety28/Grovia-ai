@@ -37,6 +37,7 @@ import {
   IconSend,
   IconSettings,
   IconShield,
+  IconSidebarToggle,
   IconSparkle,
   IconSun,
   IconTag,
@@ -98,6 +99,10 @@ function App() {
   const [authModal, setAuthModal] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try { return localStorage.getItem("grovia-sidebar-collapsed") === "true"; }
+    catch { return false; }
+  });
   const [refreshKeys, setRefreshKeys] = useState({
     products: 0,
     deals: 0,
@@ -524,6 +529,14 @@ function App() {
     if (prevUser) sendMessage(prevUser.content, { regenerate: true });
   };
 
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem("grovia-sidebar-collapsed", String(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }, []);
+
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
   const pageMeta = PAGE_LABELS[active] || { title: active, sub: "Grovia Workspace" };
   const cartCount = Number(cart?.item_count || 0);
@@ -767,7 +780,7 @@ function App() {
   ];
 
   return (
-    <div className={`app theme-${theme}`}>
+    <div className={`app theme-${theme} ${sidebarCollapsed ? "sidebar-is-collapsed" : ""}`}>
       <AnimatedBackground />
 
       <div
@@ -776,14 +789,24 @@ function App() {
         aria-hidden={!mobileNavOpen}
       />
 
-      <aside className={`sidebar ${mobileNavOpen ? "is-open" : ""}`}>
+      <aside className={`sidebar ${mobileNavOpen ? "is-open" : ""} ${sidebarCollapsed ? "is-collapsed" : ""}`}>
         <div className="sidebar-brand-row">
-          <button className="brand lockup" onClick={newChat} aria-label="Grovia home">
+          <button className="brand lockup" onClick={newChat} aria-label="Grovia home" title="Grovia">
             <BrandMark />
             <span className="brand-copy">
               <b>grovia</b>
               <small>SMART GROCERY OS</small>
             </span>
+          </button>
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <IconSidebarToggle size={17} />
           </button>
           <button
             type="button"
@@ -795,9 +818,9 @@ function App() {
           </button>
         </div>
 
-        <button className="new-chat" onClick={newChat}>
+        <button className="new-chat" onClick={newChat} title="New Chat (⌘K)">
           <IconPlus size={16} />
-          <span>New Chat</span>
+          <span className="new-chat-label">New Chat</span>
           <kbd>⌘K</kbd>
         </button>
 
@@ -811,6 +834,8 @@ function App() {
                 type="button"
                 className={`nav-item ${active === item.key ? "selected" : ""}`}
                 onClick={() => navigate(item.key)}
+                title={item.badge ? `${item.label} (${item.badge})` : item.label}
+                aria-label={item.label}
               >
                 <span className="nav-icon"><Icon size={17} /></span>
                 <span className="nav-label">{item.label}</span>
@@ -825,6 +850,8 @@ function App() {
             type="button"
             className={`nav-item ${active === "Admin" ? "selected" : ""}`}
             onClick={() => (user?.role === "admin" ? navigate("Admin") : setAuthModal("admin-login"))}
+            title="Admin Portal"
+            aria-label="Admin Portal"
           >
             <span className="nav-icon"><IconShield size={17} /></span>
             <span className="nav-label">Admin Portal</span>
@@ -853,7 +880,13 @@ function App() {
 
         <div className="sidebar-footer">
           <div className="sidebar-utility-row">
-            <button type="button" className="nav-item" onClick={() => { setSettingsOpen(true); setMobileNavOpen(false); }}>
+            <button
+              type="button"
+              className="nav-item"
+              onClick={() => { setSettingsOpen(true); setMobileNavOpen(false); }}
+              title="Settings"
+              aria-label="Settings"
+            >
               <span className="nav-icon"><IconSettings size={17} /></span>
               <span className="nav-label">Settings</span>
             </button>
@@ -875,6 +908,7 @@ function App() {
             className="profile"
             role="button"
             tabIndex={0}
+            title={user ? `${user.full_name || user.username} (${user.role})` : "Sign in"}
             onClick={() => (user ? setSettingsOpen(true) : setAuthModal("customer-login"))}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
