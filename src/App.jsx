@@ -1,21 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./theme.css";
 import "./grovia-features.css";
-import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, setStoredToken } from "./lib/api.js";
+import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, parseStoredTokenPayload, setStoredToken } from "./lib/api.js";
 import AnimatedBackground from "./components/AnimatedBackground.jsx";
 import ProductImage from "./components/ProductImage.jsx";
 import MarkdownView from "./components/MarkdownView.jsx";
 import AuthModal from "./components/AuthModal.jsx";
-import SettingsModal from "./components/SettingsModal.jsx";
-import AdminDashboard from "./components/AdminDashboard.jsx";
-import KioskView from "./components/KioskView.jsx";
-import DealsSection from "./components/DealsSection.jsx";
-import CombosView from "./components/CombosView.jsx";
-import CartDrawer from "./components/CartDrawer.jsx";
-import DemoPayPage from "./components/DemoPayPage.jsx";
 import LoginPage from "./components/LoginPage.jsx";
 import { BudgetPanel, MealPlannerPanel, PantryPanel, ShoppingListPanel } from "./components/FeaturePanels.jsx";
+
+const SettingsModal = lazy(() => import("./components/SettingsModal.jsx"));
+const AdminDashboard = lazy(() => import("./components/AdminDashboard.jsx"));
+const KioskView = lazy(() => import("./components/KioskView.jsx"));
+const DealsSection = lazy(() => import("./components/DealsSection.jsx"));
+const CombosView = lazy(() => import("./components/CombosView.jsx"));
+const CartDrawer = lazy(() => import("./components/CartDrawer.jsx"));
+const DemoPayPage = lazy(() => import("./components/DemoPayPage.jsx"));
 import {
   IconArrowUpRight,
   IconBox,
@@ -156,11 +157,17 @@ function App() {
       return "";
     }
   });
-  const [user, setUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState(() => parseStoredTokenPayload());
   const [authNotice, setAuthNotice] = useState("");
   const [guestMode, setGuestMode] = useState(false);
   const [authModal, setAuthModal] = useState(null);
+  const [initialAdminRoute] = useState(() => {
+    try {
+      return window.location.pathname.replace(/\/+$/, "") === "/admin";
+    } catch {
+      return false;
+    }
+  });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -182,7 +189,15 @@ function App() {
   });
 
   // Views: Chat | Products | Deals | Combos | Shopping Cart | Orders | Admin | Shopping Lists | Budget Planner | Meal Planner | Pantry Management
-  const [active, setActive] = useState("Chat");
+  const [active, setActive] = useState(() => {
+    const initialUser = parseStoredTokenPayload();
+    if (!initialUser) return "Products";
+    const requestedView = getViewFromLocation();
+    if (initialUser.role === "admin") {
+      return requestedView && requestedView !== "Chat" ? requestedView : "Admin";
+    }
+    return requestedView && !ADMIN_ONLY_VIEWS.has(requestedView) ? requestedView : "Products";
+  });
 
   // Shared shopping cart state (backed by existing /api/cart endpoints & Neon PostgreSQL)
   const [cart, setCart] = useState(EMPTY_CART);
@@ -211,7 +226,7 @@ function App() {
 
   const checkHealth = useCallback(async () => {
     try {
-      const d = await apiRequest("/api/health");
+      const d = await apiRequest("/api/health", { timeoutMs: 12000 });
       setAiHealth({ online: true, aiConfigured: Boolean(d.aiConfigured), aiModel: d.aiModel || null });
     } catch {
       setAiHealth({ online: false, aiConfigured: false, aiModel: null });
@@ -220,20 +235,25 @@ function App() {
 
   useEffect(() => { checkHealth(); }, [checkHealth]);
 
-  // Restore session if token exists & enforce initial role-based route protection
+  // Verify stored session with Neon DB in the background without blocking first paint
   useEffect(() => {
+    if (demoPayToken) return;
     const token = getStoredToken();
-    if (!token) {
-      setAuthReady(true);
-      if (!demoPayToken) syncBrowserUrl("/login", true);
+    if (!token || !parseStoredTokenPayload()) {
+      setStoredToken("");
+      setUser(null);
+      if (!initialAdminRoute) syncBrowserUrl("/login", true);
       return;
     }
-    apiRequest("/api/auth/me")
+
+    let cancelled = false;
+    apiRequest("/api/auth/me", { timeoutMs: 10000 })
       .then((d) => {
+        if (cancelled || !d?.user) return;
         const authedUser = d.user;
         setUser(authedUser);
         const requestedView = getViewFromLocation();
-        if (authedUser?.role === "admin") {
+        if (authedUser.role === "admin") {
           const target = requestedView && requestedView !== "Chat" ? requestedView : "Admin";
           setActive(target);
           syncBrowserUrl(VIEW_TO_PATH[target] || "/admin", true);
@@ -244,17 +264,23 @@ function App() {
           syncBrowserUrl(VIEW_TO_PATH[safeTarget] || "/store", true);
         }
       })
-      .catch(() => {
-        setStoredToken("");
-        setUser(null);
-        setAuthNotice("Your session has expired. Please sign in again.");
-        if (!demoPayToken) syncBrowserUrl("/login", true);
-      })
-      .finally(() => setAuthReady(true));
-  }, [demoPayToken]);
+      .catch((err) => {
+        if (cancelled) return;
+        // Only force logout when the server explicitly rejects the token (401/403/404)
+        if (err?.status === 401 || err?.status === 403 || err?.status === 404) {
+          setStoredToken("");
+          setUser(null);
+          setAuthNotice("Your session has expired. Please sign in again.");
+          syncBrowserUrl("/login", true);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [demoPayToken, initialAdminRoute]);
+
+  const userId = user?.id || null;
 
   const loadConversations = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setConversations([]);
       return;
     }
@@ -262,7 +288,7 @@ function App() {
       const data = await apiRequest("/api/chats");
       setConversations(data.conversations || []);
     } catch { /* ignore */ }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
@@ -277,7 +303,7 @@ function App() {
   }, []);
 
   const loadCart = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setCart(EMPTY_CART);
       return;
     }
@@ -285,7 +311,7 @@ function App() {
       const data = await apiRequest("/api/cart");
       setCart(data);
     } catch { /* ignore */ }
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => { loadCart(); }, [loadCart]);
 
@@ -698,34 +724,10 @@ function App() {
 
   // Dedicated mobile-friendly demo payment confirmation page (opened by scanning QR code)
   if (demoPayToken) {
-    return <DemoPayPage token={demoPayToken} />;
-  }
-
-  if (!authReady) {
     return (
-      <main className="grovia-login-page" aria-busy="true" aria-label="Loading Grovia">
-        <div className="login-bg" aria-hidden="true">
-          <div className="login-mesh" />
-        </div>
-        <div className="login-glass-card" style={{ textAlign: "center", maxWidth: 360 }}>
-          <div className="login-brand" style={{ marginBottom: 14 }}>
-            <div className="login-logo-badge" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
-                <path
-                  d="M18 5C10.8 5 5 10.8 5 18c0 5.4 3.3 10 8 12 0-6.2 4.8-12 12.2-13.6C23 22 18.6 25.5 14 26.8c1.2.8 2.6 1.2 4 1.2 7.2 0 13-5.8 13-13C31 9.5 25.2 5 18 5Z"
-                  fill="currentColor"
-                  opacity="0.95"
-                />
-                <circle cx="23.5" cy="11.5" r="2.2" fill="#22d3ee" />
-              </svg>
-            </div>
-            <div className="login-brand-text">
-              <span className="login-wordmark">Grovia</span>
-            </div>
-          </div>
-          <p style={{ margin: 0, fontSize: 13.5, color: "#a7c9b9" }}>Verifying session...</p>
-        </div>
-      </main>
+      <Suspense fallback={<div className="grovia-login-page" />}>
+        <DemoPayPage token={demoPayToken} />
+      </Suspense>
     );
   }
 
@@ -733,6 +735,7 @@ function App() {
     return (
       <LoginPage
         initialNotice={authNotice}
+        isAdminRoute={initialAdminRoute}
         onSuccess={handleAuthenticated}
         onGuest={() => {
           setGuestMode(true);
@@ -1247,7 +1250,9 @@ function App() {
 
         <section className={`content ${(messages.length > 0 && active === "Chat") || active !== "Chat" ? "chat-mode" : ""}`}>
           <div key={active} className="view-transition">
-            {renderMainContent()}
+            <Suspense fallback={<div className="panel-card center-empty" style={{ margin: "40px auto", maxWidth: 420 }}><p className="muted-sm">Loading view...</p></div>}>
+              {renderMainContent()}
+            </Suspense>
           </div>
         </section>
 
@@ -1292,30 +1297,34 @@ function App() {
       )}
 
       {settingsOpen && (
-        <SettingsModal
-          user={user}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onUserUpdate={setUser}
-          onLogout={handleLogout}
-          onOpenAuth={(m) => setAuthModal(m)}
-          onClose={() => setSettingsOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            user={user}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            onUserUpdate={setUser}
+            onLogout={handleLogout}
+            onOpenAuth={(m) => setAuthModal(m)}
+            onClose={() => setSettingsOpen(false)}
+          />
+        </Suspense>
       )}
 
       {(active === "Products" || active === "Deals" || active === "Combos") && (
-        <CartDrawer
-          user={user}
-          cart={cart}
-          open={cartDrawerOpen}
-          onToggle={() => setCartDrawerOpen((v) => !v)}
-          onClose={() => setCartDrawerOpen(false)}
-          onUpdateQty={handleCartUpdateQty}
-          onRemoveItem={handleCartRemoveItem}
-          onViewCart={handleViewFullCart}
-          onOpenAuth={(m) => setAuthModal(m)}
-          busyId={cartBusyId}
-        />
+        <Suspense fallback={null}>
+          <CartDrawer
+            user={user}
+            cart={cart}
+            open={cartDrawerOpen}
+            onToggle={() => setCartDrawerOpen((v) => !v)}
+            onClose={() => setCartDrawerOpen(false)}
+            onUpdateQty={handleCartUpdateQty}
+            onRemoveItem={handleCartRemoveItem}
+            onViewCart={handleViewFullCart}
+            onOpenAuth={(m) => setAuthModal(m)}
+            busyId={cartBusyId}
+          />
+        </Suspense>
       )}
 
       {cartToast && (

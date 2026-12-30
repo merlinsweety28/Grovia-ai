@@ -44,7 +44,7 @@ const PARTICLES = [
   { id: 16, left: "66%", top: "44%", size: 3, delay: "-2.9s", dur: "11s", tone: "mint" },
 ];
 
-export default function LoginPage({ onSuccess, onGuest, initialNotice = "" }) {
+export default function LoginPage({ onSuccess, onGuest, initialNotice = "", isAdminRoute = false }) {
   const remembered = useMemo(() => getRememberedIdentifier(), []);
   const [mode, setMode] = useState("login"); // "login" | "register"
   const [identifier, setIdentifier] = useState(remembered);
@@ -298,16 +298,24 @@ export default function LoginPage({ onSuccess, onGuest, initialNotice = "" }) {
           <div className="login-brand-text">
             <span className="login-wordmark">Grovia</span>
             <span className="login-ai-pill">
-              <IconSparkle size={11} /> AI GROCERY
+              <IconSparkle size={11} /> {isAdminRoute && mode === "login" ? "ADMIN PORTAL" : "AI GROCERY"}
             </span>
           </div>
         </header>
 
         <div className="login-heading">
-          <h1>{mode === "register" ? "Create your account" : "Welcome back"}</h1>
+          <h1>
+            {mode === "register"
+              ? "Create your account"
+              : isAdminRoute
+              ? "Administrator Sign In"
+              : "Welcome back"}
+          </h1>
           <p>
             {mode === "register"
               ? "Join Grovia for fresh groceries, smart combos & AI meal planning."
+              : isAdminRoute
+              ? "Sign in with your administrator account to open the Admin Portal."
               : "Sign in to continue to your grocery store or admin portal."}
           </p>
         </div>

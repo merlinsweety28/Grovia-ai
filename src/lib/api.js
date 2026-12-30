@@ -50,29 +50,68 @@ export function setRememberedIdentifier(identifier) {
   }
 }
 
+export function parseStoredTokenPayload() {
+  const token = getStoredToken();
+  if (!token) return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    if (payload?.exp && Number(payload.exp) * 1000 <= Date.now()) {
+      setStoredToken("");
+      return null;
+    }
+    if (!payload?.sub || !payload?.role) return null;
+    return {
+      id: Number(payload.sub),
+      username: payload.username || "",
+      role: payload.role,
+    };
+  } catch {
+    setStoredToken("");
+    return null;
+  }
+}
+
 export async function apiRequest(path, options = {}) {
   const token = getStoredToken();
+  const { timeoutMs = 20000, signal: externalSignal, ...fetchOptions } = options;
   const headers = {
     "Content-Type": "application/json",
-    ...(options.headers || {}),
+    ...(fetchOptions.headers || {}),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort();
+    else externalSignal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
 
   let res;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
+      signal: controller.signal,
     });
-  } catch {
+  } catch (fetchErr) {
+    if (timer) clearTimeout(timer);
+    const isTimeout = fetchErr?.name === "AbortError";
     const err = new Error(
-      API_BASE_URL
+      isTimeout
+        ? "Request timed out. The Grovia server may be waking up—please try again in a moment."
+        : API_BASE_URL
         ? "Unable to reach the Grovia server. Please wait a moment and try again."
         : "Backend server is not reachable on port 5000. Start the Grovia backend server and try again."
     );
-    err.status = 0;
+    err.status = isTimeout ? 408 : 0;
     throw err;
   }
+  if (timer) clearTimeout(timer);
 
   const contentType = res.headers.get("content-type") || "";
   const isJson = contentType.includes("application/json");
