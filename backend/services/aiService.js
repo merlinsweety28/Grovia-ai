@@ -47,8 +47,9 @@ export function extractQueryContext(message) {
     // Only treat a query as a basket/combination request when explicitly asked
     const lineCount = String(message || "").split(/\r?\n/).filter((l) => l.trim().length > 0).length;
     const commaCount = String(message || "").split(",").filter((l) => l.trim().length > 0).length;
-    const isPastedList = !wantsDeals && (lineCount >= 3 || commaCount >= 3);
-    const wantsBasket = !wantsDeals && (isPastedList || /\b(?:basket|combo|combination|bundle|grocery\s+list|shopping\s+list|weekly\s+list|monthly\s+list|meal\s*plan|meal\s*ideas|meals|high[- ]protein|breakfast|lunch|dinner|recipe|recipes|dish|dishes|biryani|total(?:l)?ing|add\s+up|sum\s+to|mix\s+of|plan\s+for)\b/i.test(lower));
+    const wordCount = lower.split(/\s+/).filter(Boolean).length;
+    const isPastedList = lineCount >= 3 || commaCount >= 3 || wordCount >= 18;
+    const wantsBasket = isPastedList || (!wantsDeals && /\b(?:basket|combo|combination|bundle|grocery\s+list|shopping\s+list|weekly\s+list|monthly\s+list|meal\s*plan|meal\s*ideas|meals|high[- ]protein|breakfast|lunch|dinner|recipe|recipes|dish|dishes|biryani|total(?:l)?ing|add\s+up|sum\s+to|mix\s+of|plan\s+for)\b/i.test(lower));
 
     // Extract budget cap (e.g. "under ₹2,000", "under 500", "below rs 300")
     let maxPrice = null;
@@ -113,7 +114,7 @@ export function extractQueryContext(message) {
     }
 
     const uniqueCategories = [...new Set(categoryHints)];
-    const tokens = [...new Set([...extraTokens, ...rawTokens])].slice(0, 6);
+    const tokens = [...new Set([...extraTokens, ...rawTokens])].slice(0, wantsBasket ? 50 : 6);
 
     let queryMode = "GENERAL_CATALOG";
     if (wantsLowStock) queryMode = "LOW_STOCK_LOOKUP";
