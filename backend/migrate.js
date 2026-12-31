@@ -17,6 +17,7 @@ export async function runMigrations() {
         "007_customer_features.sql",
         "008_cart_promotion_snapshots.sql",
         "009_add_egg_products.sql",
+        "010_ai_agent_upgrades.sql",
     ];
     for (const filename of migrations) {
         const sqlPath = path.join(__dirname, "migrations", filename);

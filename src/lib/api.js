@@ -1,6 +1,6 @@
 // In development, use Vite's same-origin /api proxy. Set VITE_API_URL when
 // the frontend and backend are deployed on separate hosts.
-export const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+export const API_BASE_URL = (import.meta.env?.VITE_API_URL || "").replace(/\/$/, "");
 
 const TOKEN_KEY = "grovia-auth-token";
 const REMEMBERED_USER_KEY = "grovia-remembered-user";
@@ -11,6 +11,16 @@ export function getStoredToken() {
   } catch {
     return "";
   }
+}
+
+export async function readApiErrorMessage(response, fallback) {
+  try {
+    const data = await response.clone().json();
+    if (typeof data?.message === "string" && data.message.trim()) return data.message.trim();
+  } catch {
+    // Non-JSON responses use the caller's contextual fallback.
+  }
+  return fallback;
 }
 
 export function setStoredToken(token, rememberMe = true) {

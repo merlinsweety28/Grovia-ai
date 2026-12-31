@@ -5,10 +5,8 @@ import { requireAuth } from "../middleware/auth.js";
 import {
     buildUnconfiguredResponse,
     isAiConfigured,
-    retrieveDatabaseContext,
-    streamAiCompletion,
+    runAgentTurn,
 } from "../services/aiService.js";
-import { handleAiCartOrComboIntent } from "../services/aiCartService.js";
 
 const router = express.Router();
 
@@ -165,76 +163,44 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
 
         sendEvent("status", { stage: "Understanding your request..." });
 
-        // Handle natural-language shopping cart and Smart Cooking Combo operations directly in Neon
-        const directIntent = await handleAiCartOrComboIntent(req.user.id, content);
-        if (directIntent && directIntent.handled) {
-            if (directIntent.cart) {
-                sendEvent("cart", { cart: directIntent.cart });
-            }
-            if (Array.isArray(directIntent.products) && directIntent.products.length > 0) {
-                sendEvent("products", { products: directIntent.products });
-            }
-            sendEvent("delta", { text: directIntent.text });
-            const savedRes = await pool.query(
-                `INSERT INTO chat_messages (conversation_id, sender, content, metadata)
-                 VALUES ($1, 'assistant', $2, $3::jsonb)
-                 RETURNING id, conversation_id, sender, content, metadata, feedback, created_at`,
-                [
-                    convId,
-                    directIntent.text,
-                    JSON.stringify({ products: directIntent.products || [], aiConfigured: true, action: "cart_or_combo" }),
-                ]
-            );
-            await pool.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1", [convId]);
-            sendEvent("done", { message: savedRes.rows[0], aiConfigured: true });
-            res.end();
-            return;
-        }
-
         const historyRes = await pool.query(
             "SELECT sender, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at ASC, id ASC LIMIT 20",
             [convId]
         );
 
-        sendEvent("status", { stage: "Checking grocery products in Neon database..." });
-        const dbResult = await retrieveDatabaseContext(content);
-
-        if (dbResult.context.wantsDeals && !dbResult.context.wantsBasket) {
-            sendEvent("status", { stage: "Checking live deals & discounts in Neon..." });
-        } else if (dbResult.context.exactPrice !== null) {
-            sendEvent("status", { stage: `Finding products priced at ₹${dbResult.context.exactPrice.toFixed(2)}...` });
-        } else if (dbResult.context.maxPrice !== null) {
-            sendEvent("status", { stage: `Finding products under ₹${dbResult.context.maxPrice}...` });
-        } else {
-            sendEvent("status", { stage: "Comparing available options..." });
-        }
-
-        const recommendedProducts = dbResult.products.slice(0, 6);
-        sendEvent("products", { products: recommendedProducts });
-
         let fullText = "";
         let aiConfigured = isAiConfigured();
+        let recommendedProducts = [];
+        let updatedState = convRes.rows[0].state || {};
 
-        if (aiConfigured) {
-            sendEvent("status", { stage: "Preparing your recommendations..." });
-            try {
-                fullText = await streamAiCompletion({
-                    history: historyRes.rows,
-                    dbResult,
-                    onChunk: (delta) => {
-                        sendEvent("delta", { text: delta });
-                    },
-                });
-            } catch (aiErr) {
-                console.error("AI provider error:", aiErr.message);
-                fullText = `> Note: The configured AI provider returned an error (\`${aiErr.message}\`). Showing live database results instead.\n\n` + buildUnconfiguredResponse(dbResult);
-                sendEvent("delta", { text: fullText });
-                aiConfigured = false;
+        try {
+            const agentResult = await runAgentTurn({
+                userId: req.user.id,
+                conversationId: convId,
+                history: historyRes.rows,
+                state: updatedState,
+                message: content,
+                onStatus: (stage) => sendEvent("status", { stage }),
+                onChunk: (delta) => sendEvent("delta", { text: delta }),
+            });
+
+            fullText = agentResult.text;
+            recommendedProducts = agentResult.recommendedProducts || [];
+            updatedState = agentResult.state || updatedState;
+            aiConfigured = agentResult.aiConfigured;
+
+            if (agentResult.touchedCart) {
+                sendEvent("cart", { cart: agentResult.touchedCart });
             }
-        } else {
-            sendEvent("status", { stage: "Preparing live database summary..." });
-            fullText = buildUnconfiguredResponse(dbResult);
+            if (recommendedProducts.length > 0) {
+                sendEvent("products", { products: recommendedProducts });
+            }
+        } catch (aiErr) {
+            console.error("AI agent error:", aiErr.message);
+            const fallback = await buildUnconfiguredResponse(content);
+            fullText = `> Note: The AI provider encountered a temporary error (\`${aiErr.message}\`). Showing live database results instead.\n\n${fallback}`;
             sendEvent("delta", { text: fullText });
+            aiConfigured = false;
         }
 
         const savedRes = await pool.query(
@@ -247,7 +213,10 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
                 JSON.stringify({ products: recommendedProducts, aiConfigured }),
             ]
         );
-        await pool.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1", [convId]);
+        await pool.query(
+            "UPDATE conversations SET state = $1::jsonb, updated_at = NOW() WHERE id = $2",
+            [JSON.stringify(updatedState), convId]
+        );
 
         sendEvent("done", { message: savedRes.rows[0], aiConfigured });
         res.end();
@@ -286,14 +255,19 @@ router.post("/guest/chat", aiLimiter, async (req, res) => {
     const content = String(req.body?.content || "").trim().slice(0, 2000);
     if (!content) return res.status(400).json({ success: false, message: "Message content is required." });
     try {
-        const dbResult = await retrieveDatabaseContext(content);
-        const products = dbResult.products.slice(0, 8);
-        let answer = buildUnconfiguredResponse(dbResult);
-        if (isAiConfigured()) {
-            try { answer = await streamAiCompletion({ history: [], dbResult, onChunk: () => {} }); }
-            catch (error) { console.error("Guest AI provider error:", error.message); }
-        }
-        return res.json({ success: true, answer, products, aiConfigured: isAiConfigured() });
+        const agentResult = await runAgentTurn({
+            userId: null,
+            conversationId: null,
+            history: [],
+            state: {},
+            message: content,
+        });
+        return res.json({
+            success: true,
+            answer: agentResult.text,
+            products: agentResult.recommendedProducts || [],
+            aiConfigured: agentResult.aiConfigured,
+        });
     } catch (error) {
         console.error("Guest chat error:", error.message);
         return res.status(500).json({ success: false, message: "Unable to search the live grocery catalog." });

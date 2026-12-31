@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./theme.css";
 import "./grovia-features.css";
-import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, parseStoredTokenPayload, setStoredToken } from "./lib/api.js";
+import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, parseStoredTokenPayload, readApiErrorMessage, setStoredToken } from "./lib/api.js";
+import { normalizeCartState } from "./lib/cartState.js";
 import AnimatedBackground from "./components/AnimatedBackground.jsx";
 import ProductImage from "./components/ProductImage.jsx";
 import MarkdownView from "./components/MarkdownView.jsx";
@@ -641,9 +642,11 @@ function App() {
         body: JSON.stringify({ content: trimmed, regenerate: Boolean(opts.regenerate) }),
       });
 
-      if (!response.ok || !response.body) {
-        throw new Error(`Chat request failed (${response.status})`);
+      if (!response.ok) {
+        const message = await readApiErrorMessage(response, `Chat request failed (${response.status})`);
+        throw new Error(message);
       }
+      if (!response.body) throw new Error("Chat response did not include a stream.");
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -659,7 +662,7 @@ function App() {
         if (eventName === "status") {
           setAiStatus(payload.stage || "");
         } else if (eventName === "cart" && payload.cart) {
-          setCart(payload.cart);
+          setCart(normalizeCartState(payload.cart));
         } else if (eventName === "products") {
           setMessages((prev) => prev.map((m) => (m.id === tempBotId ? { ...m, metadata: { ...m.metadata, products: payload.products || [] } } : m)));
         } else if (eventName === "delta") {
