@@ -45,7 +45,10 @@ export function extractQueryContext(message) {
     const wantsDeals = /\b(?:deal|deals|discount|discounts|discounted|offer|offers|sale|on\s+sale|promo|promotion|promotions|markdown|save\s+money|savings|percent\s+off)\b|%\s*off/i.test(lower);
 
     // Only treat a query as a basket/combination request when explicitly asked
-    const wantsBasket = !wantsDeals && /\b(?:basket|combo|combination|bundle|grocery\s+list|shopping\s+list|weekly\s+list|monthly\s+list|meal\s*plan|meal\s*ideas|meals|high[- ]protein|breakfast|lunch|dinner|recipe|recipes|dish|dishes|biryani|total(?:l)?ing|add\s+up|sum\s+to|mix\s+of|plan\s+for)\b/i.test(lower);
+    const lineCount = String(message || "").split(/\r?\n/).filter((l) => l.trim().length > 0).length;
+    const commaCount = String(message || "").split(",").filter((l) => l.trim().length > 0).length;
+    const isPastedList = !wantsDeals && (lineCount >= 3 || commaCount >= 3);
+    const wantsBasket = !wantsDeals && (isPastedList || /\b(?:basket|combo|combination|bundle|grocery\s+list|shopping\s+list|weekly\s+list|monthly\s+list|meal\s*plan|meal\s*ideas|meals|high[- ]protein|breakfast|lunch|dinner|recipe|recipes|dish|dishes|biryani|total(?:l)?ing|add\s+up|sum\s+to|mix\s+of|plan\s+for)\b/i.test(lower));
 
     // Extract budget cap (e.g. "under ₹2,000", "under 500", "below rs 300")
     let maxPrice = null;
@@ -465,7 +468,16 @@ export async function streamAiCompletion({ history, dbResult, onChunk }) {
     const queryMode = dbResult.context.queryMode || "GENERAL_CATALOG";
 
     const modeInstructions = dbResult.context.wantsBasket
-        ? "CURRENT REQUEST MODE: BASKET_OR_PLAN. The user explicitly asked for a grocery list, meal plan, or basket/combination. You may combine items from RELEVANT DATABASE PRODUCTS and calculate accurate totals."
+        ? [
+            "CURRENT REQUEST MODE: BASKET_OR_PLAN (Shopping-List Analysis).",
+            "The user provided a grocery/shopping list, meal plan, or basket. Follow these rules:",
+            "- Group matched items into their respective categories.",
+            "- Prioritize products with active administrator-approved discounts (do NOT include expired/deactivated deals).",
+            "- Show: Product name & brand, Original price, Discounted price (if on deal), Discount %, and Stock availability.",
+            "- Recommend the best-value in-stock product for each item, and allow comparing multiple matching options.",
+            "- Clearly separate results into three sections: **Best Deals Available**, **Regular Price Products**, and **Products Not Available** (for any unmatched items from the list).",
+            "- End with a **Summary** showing **Total Estimated Shopping Cost** and **Total Savings** calculated strictly from actual database prices.",
+          ].join("\n")
         : dbResult.context.wantsDeals
         ? "CURRENT REQUEST MODE: DEALS_LOOKUP. The user is asking for deals, offers, discounts, or products on sale. ONLY list discounted products present in RELEVANT DATABASE PRODUCTS below, showing original price, selling price, and discount percentage verbatim. Never invent discounts or replace empty results with non-discounted products."
         : `CURRENT REQUEST MODE: ${queryMode}. Do NOT create a basket, combo, or combination calculation. Ignore any earlier conversation turns that used grocery lists or baskets. Directly list and answer with the matching Neon database product(s) shown below.`;
