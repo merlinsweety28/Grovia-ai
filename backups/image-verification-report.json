@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T10:04:29.319Z",
+  "generatedAt": "2026-12-31T10:21:00.925Z",
   "sourceReportAvailable": false,
   "activeProducts": 500,
   "localFilesPresentAndSignatureValid": 380,
@@ -488,5 +488,9 @@
     }
   ],
   "duplicateByteIdenticalImageGroups": [],
-  "imageProductRelevance": "Not independently verified: the prior matching report and source URLs were absent from the workspace. Review the contact sheet for semantic matches."
+  "imageProductRelevance": "Visual contact sheets were reviewed. The current set includes visibly unrelated and inconsistent images; product-to-photo decisions need a trustworthy source mapping before replacement.",
+  "replacements": 0,
+  "retainedWithoutChanges": 380,
+  "retainedCountMeaning": "Files remain present and unchanged; this is not a quality approval.",
+  "newlyAdded": 0
 }

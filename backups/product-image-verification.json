@@ -1,0 +1,1310 @@
+{
+  "generatedAt": "2026-12-31T10:43:19.971Z",
+  "activeProducts": 500,
+  "approvedMasterRecords": 500,
+  "changedProductIdentityOrCategoryRecords": 0,
+  "workingLocalImages": 500,
+  "missingImages": [],
+  "brokenImages": [],
+  "duplicateByteIdenticalGroups": [
+    [
+      {
+        "id": 5589,
+        "name": "Almond butter",
+        "image_url": "/products/product-5450.jpg"
+      },
+      {
+        "id": 5403,
+        "name": "Butter",
+        "image_url": "/products/product-5450.jpg"
+      },
+      {
+        "id": 5195,
+        "name": "Dairy whitener",
+        "image_url": "/products/product-5450.jpg"
+      },
+      {
+        "id": 5450,
+        "name": "Skimmed milk",
+        "image_url": "/products/product-5450.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5211,
+        "name": "Amaranth leaves",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5146,
+        "name": "Cowpeas",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5287,
+        "name": "Dental floss",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5501,
+        "name": "Green beans",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5289,
+        "name": "Moisturizer",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5392,
+        "name": "Peanut dal",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5242,
+        "name": "Peanuts",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5164,
+        "name": "Roasted moong",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5176,
+        "name": "Star anise",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5182,
+        "name": "Tamarind",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5168,
+        "name": "Whole pigeon peas",
+        "image_url": "/products/product-5146.jpg"
+      },
+      {
+        "id": 5384,
+        "name": "Whole soybeans",
+        "image_url": "/products/product-5146.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5592,
+        "name": "Anti-dandruff shampoo",
+        "image_url": "/products/shampoo-bottle-commons.jpg"
+      },
+      {
+        "id": 5593,
+        "name": "Hair conditioner",
+        "image_url": "/products/shampoo-bottle-commons.jpg"
+      },
+      {
+        "id": 5285,
+        "name": "Hair gel",
+        "image_url": "/products/shampoo-bottle-commons.jpg"
+      },
+      {
+        "id": 5284,
+        "name": "Hair serum",
+        "image_url": "/products/shampoo-bottle-commons.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5189,
+        "name": "Appalam",
+        "image_url": "/products/product-5189.jpg"
+      },
+      {
+        "id": 5190,
+        "name": "Vadam",
+        "image_url": "/products/product-5189.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5561,
+        "name": "Badam drink mix",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5580,
+        "name": "Badam milk",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5455,
+        "name": "Buttermilk",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5563,
+        "name": "Horlicks-style malt drink",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5193,
+        "name": "Lassi",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5559,
+        "name": "Malted health drink",
+        "image_url": "/products/product-5580.jpg"
+      },
+      {
+        "id": 5562,
+        "name": "Rose milk mix",
+        "image_url": "/products/product-5580.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5514,
+        "name": "Banana",
+        "image_url": "/products/product-5514.jpg"
+      },
+      {
+        "id": 5210,
+        "name": "Plantain",
+        "image_url": "/products/product-5514.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5310,
+        "name": "Barbecue sauce",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5307,
+        "name": "Mayonnaise",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5309,
+        "name": "Pizza sauce",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5306,
+        "name": "Schezwan sauce",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5305,
+        "name": "Soy sauce",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5304,
+        "name": "Vinegar",
+        "image_url": "/products/product-5309.jpg"
+      },
+      {
+        "id": 5311,
+        "name": "Worcestershire sauce",
+        "image_url": "/products/product-5309.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5368,
+        "name": "Barnyard millet",
+        "image_url": "/products/product-5365.jpg"
+      },
+      {
+        "id": 5364,
+        "name": "Finger millet",
+        "image_url": "/products/product-5365.jpg"
+      },
+      {
+        "id": 5365,
+        "name": "Foxtail millet",
+        "image_url": "/products/product-5365.jpg"
+      },
+      {
+        "id": 5370,
+        "name": "Proso millet",
+        "image_url": "/products/product-5365.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5590,
+        "name": "Bathing soap",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5283,
+        "name": "Body wash",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5599,
+        "name": "Deodorant",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5288,
+        "name": "Face wash",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5295,
+        "name": "Hand sanitizer",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5282,
+        "name": "Handwash",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5286,
+        "name": "Mouthwash",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      },
+      {
+        "id": 5292,
+        "name": "Perfume",
+        "image_url": "/products/soap-dispenser-commons.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5200,
+        "name": "Beetroot",
+        "image_url": "/products/product-5200.jpg"
+      },
+      {
+        "id": 5496,
+        "name": "Brinjal",
+        "image_url": "/products/product-5200.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5011,
+        "name": "Biryani Masala",
+        "image_url": "/products/product-5419.jpg"
+      },
+      {
+        "id": 5421,
+        "name": "Fish curry masala",
+        "image_url": "/products/product-5419.jpg"
+      },
+      {
+        "id": 5419,
+        "name": "Garam masala",
+        "image_url": "/products/product-5419.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5169,
+        "name": "Black gram",
+        "image_url": "/products/product-5169.jpg"
+      },
+      {
+        "id": 5387,
+        "name": "Dried black beans",
+        "image_url": "/products/product-5169.jpg"
+      },
+      {
+        "id": 5377,
+        "name": "Split urad dal",
+        "image_url": "/products/product-5169.jpg"
+      },
+      {
+        "id": 5378,
+        "name": "Whole urad dal",
+        "image_url": "/products/product-5169.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5344,
+        "name": "Black rice",
+        "image_url": "/products/product-5344.jpg"
+      },
+      {
+        "id": 5338,
+        "name": "Dosa rice",
+        "image_url": "/products/product-5344.jpg"
+      },
+      {
+        "id": 5337,
+        "name": "Idli rice",
+        "image_url": "/products/product-5344.jpg"
+      },
+      {
+        "id": 5342,
+        "name": "Seeraga Samba rice",
+        "image_url": "/products/product-5344.jpg"
+      },
+      {
+        "id": 5549,
+        "name": "Tamarind rice mix",
+        "image_url": "/products/product-5344.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5230,
+        "name": "Blueberry",
+        "image_url": "/products/product-5230.jpg"
+      },
+      {
+        "id": 5516,
+        "name": "Grapes",
+        "image_url": "/products/product-5230.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5355,
+        "name": "Bombay rava",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5445,
+        "name": "Coconut chutney powder",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5353,
+        "name": "Gram flour (Besan)",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5547,
+        "name": "Idiyappam flour",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5350,
+        "name": "Jowar flour",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5602,
+        "name": "Laundry detergent powder",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5333,
+        "name": "Maida",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5331,
+        "name": "Mixed fruit jam",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5162,
+        "name": "Mixed pulses",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5314,
+        "name": "Mixed vegetable pickle",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5536,
+        "name": "Mixture",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5347,
+        "name": "Multigrain atta",
+        "image_url": "/products/product-5353.jpg"
+      },
+      {
+        "id": 5346,
+        "name": "Whole wheat atta",
+        "image_url": "/products/product-5353.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5471,
+        "name": "Bread",
+        "image_url": "/products/product-5472.jpg"
+      },
+      {
+        "id": 5199,
+        "name": "Tortilla wraps",
+        "image_url": "/products/product-5472.jpg"
+      },
+      {
+        "id": 5472,
+        "name": "Whole wheat bread",
+        "image_url": "/products/product-5472.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5278,
+        "name": "Breakfast muesli",
+        "image_url": "/products/product-5362.jpg"
+      },
+      {
+        "id": 5280,
+        "name": "Choco flakes",
+        "image_url": "/products/product-5362.jpg"
+      },
+      {
+        "id": 5281,
+        "name": "Oatmeal",
+        "image_url": "/products/product-5362.jpg"
+      },
+      {
+        "id": 5361,
+        "name": "Oats",
+        "image_url": "/products/product-5362.jpg"
+      },
+      {
+        "id": 5362,
+        "name": "Rolled oats",
+        "image_url": "/products/product-5362.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5613,
+        "name": "Brooms",
+        "image_url": "/products/product-5620.jpg"
+      },
+      {
+        "id": 5620,
+        "name": "Cleaning brushes",
+        "image_url": "/products/product-5620.jpg"
+      },
+      {
+        "id": 5614,
+        "name": "Mops",
+        "image_url": "/products/product-5620.jpg"
+      },
+      {
+        "id": 5618,
+        "name": "Scrub pads",
+        "image_url": "/products/product-5620.jpg"
+      },
+      {
+        "id": 5619,
+        "name": "Steel scrubber",
+        "image_url": "/products/product-5620.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5300,
+        "name": "Brown sugar",
+        "image_url": "/products/product-5300.jpg"
+      },
+      {
+        "id": 5299,
+        "name": "White sugar",
+        "image_url": "/products/product-5300.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5476,
+        "name": "Burger buns",
+        "image_url": "/products/product-5476.jpg"
+      },
+      {
+        "id": 5478,
+        "name": "Hot dog buns",
+        "image_url": "/products/product-5476.jpg"
+      },
+      {
+        "id": 5486,
+        "name": "Sandwich bread rolls",
+        "image_url": "/products/product-5476.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5544,
+        "name": "Candy",
+        "image_url": "/products/product-5544.jpg"
+      },
+      {
+        "id": 5270,
+        "name": "Chewing gum",
+        "image_url": "/products/product-5544.jpg"
+      },
+      {
+        "id": 5319,
+        "name": "Lollipops",
+        "image_url": "/products/product-5544.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5500,
+        "name": "Capsicum",
+        "image_url": "/products/product-5500.jpg"
+      },
+      {
+        "id": 5202,
+        "name": "Drumstick",
+        "image_url": "/products/product-5500.jpg"
+      },
+      {
+        "id": 5203,
+        "name": "Ladies finger",
+        "image_url": "/products/product-5500.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5404,
+        "name": "Chilli powder",
+        "image_url": "/products/product-5404.jpg"
+      },
+      {
+        "id": 5414,
+        "name": "Dry red chillies",
+        "image_url": "/products/product-5404.jpg"
+      },
+      {
+        "id": 5405,
+        "name": "Kashmiri chilli powder",
+        "image_url": "/products/product-5404.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5560,
+        "name": "Chocolate health drink",
+        "image_url": "/products/product-5274.jpg"
+      },
+      {
+        "id": 5274,
+        "name": "Cocoa powder",
+        "image_url": "/products/product-5274.jpg"
+      },
+      {
+        "id": 5558,
+        "name": "Drinking chocolate powder",
+        "image_url": "/products/product-5274.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5413,
+        "name": "Cinnamon",
+        "image_url": "/products/product-5412.jpg"
+      },
+      {
+        "id": 5412,
+        "name": "Cloves",
+        "image_url": "/products/product-5412.jpg"
+      },
+      {
+        "id": 5178,
+        "name": "Mace",
+        "image_url": "/products/product-5412.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5512,
+        "name": "Coconut",
+        "image_url": "/products/product-5512.jpg"
+      },
+      {
+        "id": 5430,
+        "name": "Dry coconut",
+        "image_url": "/products/product-5512.jpg"
+      },
+      {
+        "id": 5018,
+        "name": "Fresh Coconut",
+        "image_url": "/products/product-5512.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5431,
+        "name": "Coconut cream",
+        "image_url": "/products/product-5431.jpg"
+      },
+      {
+        "id": 5428,
+        "name": "Coconut milk",
+        "image_url": "/products/product-5431.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5396,
+        "name": "Coconut oil (cooking)",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5395,
+        "name": "Gingelly oil",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5394,
+        "name": "Groundnut oil",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5400,
+        "name": "Palmolein oil",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5399,
+        "name": "Soybean oil",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5393,
+        "name": "Sunflower oil",
+        "image_url": "/products/product-5399.jpg"
+      },
+      {
+        "id": 5608,
+        "name": "Toilet cleaner",
+        "image_url": "/products/product-5399.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5276,
+        "name": "Cola",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5585,
+        "name": "Instant lemonade mix",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5584,
+        "name": "Jelly drink mix",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5566,
+        "name": "Lemon juice concentrate",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5582,
+        "name": "Nannari syrup",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5572,
+        "name": "Packaged drinking water",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5583,
+        "name": "Sharbat syrup",
+        "image_url": "/products/product-5572.jpg"
+      },
+      {
+        "id": 5573,
+        "name": "Soda water",
+        "image_url": "/products/product-5572.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5432,
+        "name": "Coriander leaves",
+        "image_url": "/products/product-5432.jpg"
+      },
+      {
+        "id": 5212,
+        "name": "Fenugreek leaves",
+        "image_url": "/products/product-5432.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5494,
+        "name": "Cucumber",
+        "image_url": "/products/product-5494.jpg"
+      },
+      {
+        "id": 5495,
+        "name": "Green cucumber",
+        "image_url": "/products/product-5494.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5452,
+        "name": "Curd",
+        "image_url": "/products/product-5454.jpg"
+      },
+      {
+        "id": 5454,
+        "name": "Flavoured yogurt",
+        "image_url": "/products/product-5454.jpg"
+      },
+      {
+        "id": 5453,
+        "name": "Greek yogurt",
+        "image_url": "/products/product-5454.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5187,
+        "name": "Curry leaf podi",
+        "image_url": "/products/product-5186.jpg"
+      },
+      {
+        "id": 5186,
+        "name": "Idli podi",
+        "image_url": "/products/product-5186.jpg"
+      },
+      {
+        "id": 5188,
+        "name": "Paruppu podi",
+        "image_url": "/products/product-5186.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5183,
+        "name": "Curry leaves",
+        "image_url": "/products/product-5183.jpg"
+      },
+      {
+        "id": 5184,
+        "name": "Dried curry leaves",
+        "image_url": "/products/product-5183.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5234,
+        "name": "Dates",
+        "image_url": "/products/product-5235.jpg"
+      },
+      {
+        "id": 5235,
+        "name": "Raisins",
+        "image_url": "/products/product-5235.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5604,
+        "name": "Detergent bar",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5606,
+        "name": "Dishwashing bar",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5605,
+        "name": "Dishwashing liquid",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5611,
+        "name": "Disinfectant liquid",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5296,
+        "name": "Fabric softener",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5607,
+        "name": "Floor cleaner",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5610,
+        "name": "Glass cleaner",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5617,
+        "name": "Kitchen degreaser",
+        "image_url": "/products/product-5605.jpg"
+      },
+      {
+        "id": 5603,
+        "name": "Liquid detergent",
+        "image_url": "/products/product-5605.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5531,
+        "name": "Digestive biscuits",
+        "image_url": "/products/product-5531.jpg"
+      },
+      {
+        "id": 5481,
+        "name": "Khari biscuits",
+        "image_url": "/products/product-5531.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5246,
+        "name": "Dried apricots",
+        "image_url": "/products/product-5245.jpg"
+      },
+      {
+        "id": 5245,
+        "name": "Dried figs",
+        "image_url": "/products/product-5245.jpg"
+      },
+      {
+        "id": 5247,
+        "name": "Prunes",
+        "image_url": "/products/product-5245.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5159,
+        "name": "Dried white peas",
+        "image_url": "/products/product-5144.jpg"
+      },
+      {
+        "id": 5144,
+        "name": "White peas",
+        "image_url": "/products/product-5144.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5416,
+        "name": "Dry ginger powder",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5425,
+        "name": "Garlic paste",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5444,
+        "name": "Garlic pickle",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5417,
+        "name": "Garlic powder",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5424,
+        "name": "Ginger paste",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5426,
+        "name": "Ginger-garlic paste",
+        "image_url": "/products/product-5426.jpg"
+      },
+      {
+        "id": 5427,
+        "name": "Green chilli paste",
+        "image_url": "/products/product-5426.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5598,
+        "name": "Face cream",
+        "image_url": "/products/product-5291.jpg"
+      },
+      {
+        "id": 5291,
+        "name": "Talcum powder",
+        "image_url": "/products/product-5291.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5556,
+        "name": "Filter coffee powder",
+        "image_url": "/products/product-5555.jpg"
+      },
+      {
+        "id": 5555,
+        "name": "Instant coffee",
+        "image_url": "/products/product-5555.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5166,
+        "name": "Fried chana",
+        "image_url": "/products/product-5151.jpg"
+      },
+      {
+        "id": 5151,
+        "name": "Fried gram",
+        "image_url": "/products/product-5151.jpg"
+      },
+      {
+        "id": 5147,
+        "name": "Horse gram",
+        "image_url": "/products/product-5151.jpg"
+      },
+      {
+        "id": 5163,
+        "name": "Roasted chana",
+        "image_url": "/products/product-5151.jpg"
+      },
+      {
+        "id": 5150,
+        "name": "Roasted gram",
+        "image_url": "/products/product-5151.jpg"
+      },
+      {
+        "id": 5138,
+        "name": "Split green gram",
+        "image_url": "/products/product-5151.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5468,
+        "name": "Frozen yogurt",
+        "image_url": "/products/product-5468.jpg"
+      },
+      {
+        "id": 5467,
+        "name": "Ice cream",
+        "image_url": "/products/product-5468.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5484,
+        "name": "Fruit cake",
+        "image_url": "/products/product-5485.jpg"
+      },
+      {
+        "id": 5485,
+        "name": "Plum cake",
+        "image_url": "/products/product-5485.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5374,
+        "name": "Fusilli pasta",
+        "image_url": "/products/product-5374.jpg"
+      },
+      {
+        "id": 5134,
+        "name": "Macaroni",
+        "image_url": "/products/product-5374.jpg"
+      },
+      {
+        "id": 5440,
+        "name": "Pasta sauce",
+        "image_url": "/products/product-5374.jpg"
+      },
+      {
+        "id": 5013,
+        "name": "Penne Pasta",
+        "image_url": "/products/product-5374.jpg"
+      },
+      {
+        "id": 5135,
+        "name": "Spaghetti",
+        "image_url": "/products/product-5374.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5508,
+        "name": "Garlic",
+        "image_url": "/products/product-5508.jpg"
+      },
+      {
+        "id": 5218,
+        "name": "Taro root",
+        "image_url": "/products/product-5508.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5315,
+        "name": "Gongura pickle",
+        "image_url": "/products/product-5442.jpg"
+      },
+      {
+        "id": 5442,
+        "name": "Mango pickle",
+        "image_url": "/products/product-5442.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5552,
+        "name": "Green tea",
+        "image_url": "/products/product-5552.jpg"
+      },
+      {
+        "id": 5586,
+        "name": "Iced tea mix",
+        "image_url": "/products/product-5552.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5332,
+        "name": "Honey",
+        "image_url": "/products/product-5401.jpg"
+      },
+      {
+        "id": 5401,
+        "name": "Olive oil",
+        "image_url": "/products/product-5401.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5267,
+        "name": "Instant dosa mix",
+        "image_url": "/products/product-5348.jpg"
+      },
+      {
+        "id": 5266,
+        "name": "Instant idli mix",
+        "image_url": "/products/product-5348.jpg"
+      },
+      {
+        "id": 5348,
+        "name": "Rice flour",
+        "image_url": "/products/product-5348.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5273,
+        "name": "Instant rasam mix",
+        "image_url": "/products/product-5181.jpg"
+      },
+      {
+        "id": 5181,
+        "name": "Rasam powder",
+        "image_url": "/products/product-5181.jpg"
+      },
+      {
+        "id": 5180,
+        "name": "Sambar powder",
+        "image_url": "/products/product-5181.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5275,
+        "name": "Instant soup",
+        "image_url": "/products/product-5275.jpg"
+      },
+      {
+        "id": 5565,
+        "name": "Sweet corn soup mix",
+        "image_url": "/products/product-5275.jpg"
+      },
+      {
+        "id": 5564,
+        "name": "Tomato soup mix",
+        "image_url": "/products/product-5275.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5223,
+        "name": "Jackfruit",
+        "image_url": "/products/product-5229.jpg"
+      },
+      {
+        "id": 5225,
+        "name": "Kiwi",
+        "image_url": "/products/product-5229.jpg"
+      },
+      {
+        "id": 5229,
+        "name": "Strawberry",
+        "image_url": "/products/product-5229.jpg"
+      },
+      {
+        "id": 5517,
+        "name": "Watermelon",
+        "image_url": "/products/product-5229.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5301,
+        "name": "Jaggery",
+        "image_url": "/products/product-5302.jpg"
+      },
+      {
+        "id": 5302,
+        "name": "Palm jaggery",
+        "image_url": "/products/product-5302.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5141,
+        "name": "Kabuli chana",
+        "image_url": "/products/product-5141.jpg"
+      },
+      {
+        "id": 5157,
+        "name": "White chickpeas",
+        "image_url": "/products/product-5141.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5616,
+        "name": "Kitchen tissue rolls",
+        "image_url": "/products/toilet-paper-roll-commons.jpg"
+      },
+      {
+        "id": 5293,
+        "name": "Pantyliners",
+        "image_url": "/products/toilet-paper-roll-commons.jpg"
+      },
+      {
+        "id": 5622,
+        "name": "Paper napkins",
+        "image_url": "/products/toilet-paper-roll-commons.jpg"
+      },
+      {
+        "id": 5600,
+        "name": "Sanitary pads",
+        "image_url": "/products/toilet-paper-roll-commons.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5323,
+        "name": "Peanut chikki",
+        "image_url": "/products/product-5323.jpg"
+      },
+      {
+        "id": 5324,
+        "name": "Sesame chikki",
+        "image_url": "/products/product-5323.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5487,
+        "name": "Pita bread",
+        "image_url": "/products/product-5487.jpg"
+      },
+      {
+        "id": 5196,
+        "name": "Pizza base",
+        "image_url": "/products/product-5487.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5153,
+        "name": "Raw peanuts",
+        "image_url": "/products/product-5153.jpg"
+      },
+      {
+        "id": 5152,
+        "name": "Roasted peanuts",
+        "image_url": "/products/product-5153.jpg"
+      },
+      {
+        "id": 5165,
+        "name": "Roasted soy nuts",
+        "image_url": "/products/product-5153.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5540,
+        "name": "Ready-to-eat poha",
+        "image_url": "/products/product-5359.jpg"
+      },
+      {
+        "id": 5265,
+        "name": "Ready-to-eat upma",
+        "image_url": "/products/product-5359.jpg"
+      },
+      {
+        "id": 5359,
+        "name": "Red poha",
+        "image_url": "/products/product-5359.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5386,
+        "name": "Red lentils",
+        "image_url": "/products/product-5386.jpg"
+      },
+      {
+        "id": 5375,
+        "name": "Toor dal",
+        "image_url": "/products/product-5386.jpg"
+      },
+      {
+        "id": 5140,
+        "name": "Whole masoor",
+        "image_url": "/products/product-5386.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5160,
+        "name": "Sprouting green gram",
+        "image_url": "/products/product-5160.jpg"
+      },
+      {
+        "id": 5161,
+        "name": "Sprouting horse gram",
+        "image_url": "/products/product-5160.jpg"
+      }
+    ],
+    [
+      {
+        "id": 5601,
+        "name": "Toilet paper",
+        "image_url": "/products/product-5601.jpg"
+      },
+      {
+        "id": 5294,
+        "name": "Wet wipes",
+        "image_url": "/products/product-5601.jpg"
+      }
+    ]
+  ],
+  "contactSheet": "/products/contact-sheet.html"
+}
