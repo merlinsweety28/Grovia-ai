@@ -199,7 +199,7 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
         sendEvent("status", { stage: "Checking grocery products in Neon database..." });
         const dbResult = await retrieveDatabaseContext(content);
 
-        if (dbResult.context.wantsDeals) {
+        if (dbResult.context.wantsDeals && !dbResult.context.wantsBasket) {
             sendEvent("status", { stage: "Checking live deals & discounts in Neon..." });
         } else if (dbResult.context.exactPrice !== null) {
             sendEvent("status", { stage: `Finding products priced at ₹${dbResult.context.exactPrice.toFixed(2)}...` });

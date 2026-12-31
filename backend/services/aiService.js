@@ -17,6 +17,8 @@ const STOP_WORDS = new Set([
     "deal", "deals", "discount", "discounts", "discounted", "offer", "offers",
     "sale", "promo", "promotion", "promotions", "markdown", "saving", "savings",
     "off", "best", "top", "today", "todays", "active", "current", "percent",
+    "purchase", "buy", "order", "now", "these", "here", "plain", "maligai", "names",
+    "see", "want", "search", "similar", "original", "found", "least", "english",
 ]);
 
 const CATEGORY_EXACT_MAP = new Map([
@@ -114,12 +116,12 @@ export function extractQueryContext(message) {
     }
 
     const uniqueCategories = [...new Set(categoryHints)];
-    const tokens = [...new Set([...extraTokens, ...rawTokens])].slice(0, wantsBasket ? 50 : 6);
+    const tokens = [...new Set([...extraTokens, ...rawTokens])].slice(0, wantsBasket ? 160 : 6);
 
     let queryMode = "GENERAL_CATALOG";
     if (wantsLowStock) queryMode = "LOW_STOCK_LOOKUP";
-    else if (wantsDeals) queryMode = "DEALS_LOOKUP";
     else if (wantsBasket) queryMode = "BASKET_OR_PLAN";
+    else if (wantsDeals) queryMode = "DEALS_LOOKUP";
     else if (exactPrice !== null) queryMode = "EXACT_PRICE_LOOKUP";
     else if (tokens.length > 0) queryMode = "PRODUCT_LOOKUP";
     else if (uniqueCategories.length > 0 && maxPrice !== null) queryMode = "CATEGORY_PRICE_LOOKUP";
@@ -179,7 +181,7 @@ export async function retrieveDatabaseContext(message) {
              LIMIT 20`
         );
         products = res.rows;
-    } else if (ctx.wantsDeals) {
+    } else if (ctx.wantsDeals && !ctx.wantsBasket) {
         // Strictly return ONLY discounted products matching any requested category/budget/search filters
         const conditions = [SQL_IS_DISCOUNTED];
         const values = [];
@@ -250,6 +252,21 @@ export async function retrieveDatabaseContext(message) {
             values.push(ctx.categoryHints.map((c) => c.toLowerCase()));
             whereParts.push(`LOWER(p.category) = ANY($${values.length}::text[])`);
         }
+        const basketMatchClauses = [];
+        const basketRankTerms = [];
+        if (ctx.wantsBasket && ctx.tokens.length > 0) {
+            for (const token of ctx.tokens) {
+                values.push(`%${token}%`);
+                const parameter = `$${values.length}`;
+                basketMatchClauses.push(
+                    `(p.name ILIKE ${parameter} OR COALESCE(p.description, '') ILIKE ${parameter} OR COALESCE(p.brand, '') ILIKE ${parameter})`
+                );
+                basketRankTerms.push(
+                    `CASE WHEN p.name ILIKE ${parameter} THEN 3 WHEN COALESCE(p.brand, '') ILIKE ${parameter} THEN 2 WHEN COALESCE(p.description, '') ILIKE ${parameter} THEN 1 ELSE 0 END`
+                );
+            }
+            whereParts.push(`(${basketMatchClauses.join(" OR ")})`);
+        }
         const whereSql = whereParts.join(" AND ");
         const countRes = await pool.query(
             `SELECT COUNT(*)::int AS total
@@ -259,23 +276,40 @@ export async function retrieveDatabaseContext(message) {
             values
         );
         totalMatches = countRes.rows[0].total;
-        const res = await pool.query(
-            `SELECT id, name, category, brand, price, original_price, discount_percentage, stock, description, discounted_price, unit, image_url, is_available
-             FROM (
-                 SELECT p.id, p.name, p.category, p.brand, p.price, p.original_price,
+        const res = ctx.wantsBasket && basketRankTerms.length > 0
+            ? await pool.query(
+                `SELECT p.id, p.name, p.category, p.brand, p.price, p.original_price,
                         COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, p.description,
                         m.discounted_price, COALESCE(m.unit, 'piece') AS unit, m.image_url,
-                        COALESCE(m.is_available, TRUE) AS is_available,
-                        ROW_NUMBER() OVER (PARTITION BY p.category ORDER BY COALESCE(m.discounted_price, p.price)::numeric ASC, p.id ASC) AS rn
+                        COALESCE(m.is_available, TRUE) AS is_available
                  FROM products p
                  LEFT JOIN product_meta m ON m.product_id = p.id
                  WHERE ${whereSql}
-             ) ranked
-             WHERE rn <= 2
-             ORDER BY category, COALESCE(discounted_price, price)::numeric ASC, id ASC
-             LIMIT 48`,
-            values
-        );
+                 ORDER BY (${basketRankTerms.join(" + ")}) DESC,
+                          CASE WHEN p.original_price IS NOT NULL AND p.original_price > p.price AND COALESCE(p.discount_percentage, 0) > 0 THEN 1 ELSE 0 END DESC,
+                          COALESCE(p.discount_percentage, 0) DESC,
+                          COALESCE(m.discounted_price, p.price)::numeric ASC,
+                          p.id ASC
+                 LIMIT 48`,
+                values
+            )
+            : await pool.query(
+                `SELECT id, name, category, brand, price, original_price, discount_percentage, stock, description, discounted_price, unit, image_url, is_available
+                 FROM (
+                     SELECT p.id, p.name, p.category, p.brand, p.price, p.original_price,
+                            COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, p.description,
+                            m.discounted_price, COALESCE(m.unit, 'piece') AS unit, m.image_url,
+                            COALESCE(m.is_available, TRUE) AS is_available,
+                            ROW_NUMBER() OVER (PARTITION BY p.category ORDER BY COALESCE(m.discounted_price, p.price)::numeric ASC, p.id ASC) AS rn
+                     FROM products p
+                     LEFT JOIN product_meta m ON m.product_id = p.id
+                     WHERE ${whereSql}
+                 ) ranked
+                 WHERE rn <= 2
+                 ORDER BY category, COALESCE(discounted_price, price)::numeric ASC, id ASC
+                 LIMIT 48`,
+                values
+            );
         products = res.rows;
     } else {
         // Specific lookup: exact price, product name/keyword, category, and/or max price
@@ -476,6 +510,8 @@ export async function streamAiCompletion({ history, dbResult, onChunk }) {
             "- Prioritize products with active administrator-approved discounts (do NOT include expired/deactivated deals).",
             "- Show: Product name & brand, Original price, Discounted price (if on deal), Discount %, and Stock availability.",
             "- Recommend the best-value in-stock product for each item, and allow comparing multiple matching options.",
+            "- Match requested list items against product names, brands, and descriptions in the database results. If an exact product is absent, offer the closest returned catalog products as clearly labeled alternatives; never claim an alternative is the exact requested brand or item.",
+            "- Do not treat a few missing items as proof that the whole list has no matches. Clearly identify items you cannot match only when the supplied database results support that conclusion.",
             "- Clearly separate results into three sections: **Best Deals Available**, **Regular Price Products**, and **Products Not Available** (for any unmatched items from the list).",
             "- End with a **Summary** showing **Total Estimated Shopping Cost** and **Total Savings** calculated strictly from actual database prices.",
           ].join("\n")
