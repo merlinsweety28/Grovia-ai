@@ -832,7 +832,8 @@ kbd {
 }
 
 .composer {
-  height: 53px;
+  min-height: 53px;
+  height: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -854,7 +855,8 @@ kbd {
   box-shadow: 0 0 0 3px rgba(74, 193, 106, .07), 0 13px 35px rgba(0, 0, 0, .12);
 }
 
-.composer input {
+.composer input,
+.composer textarea {
   min-width: 0;
   flex: 1;
   height: 100%;
@@ -863,13 +865,18 @@ kbd {
   background: transparent;
   color: var(--text);
   font-size: 11px;
+  font-family: inherit;
+  resize: none;
+  line-height: 1.4;
 }
 
-.composer input::placeholder {
+.composer input::placeholder,
+.composer textarea::placeholder {
   color: #718276;
 }
 
-.theme-light .composer input::placeholder {
+.theme-light .composer input::placeholder,
+.theme-light .composer textarea::placeholder {
   color: #839187;
 }
 

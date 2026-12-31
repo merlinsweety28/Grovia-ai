@@ -1234,7 +1234,8 @@
 .composer {
   width: min(100%, 840px);
   margin: 0 auto;
-  height: 56px;
+  min-height: 56px;
+  height: auto;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1252,16 +1253,21 @@
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
-.composer input {
+.composer input,
+.composer textarea {
   flex: 1;
   border: 0;
   background: transparent;
   color: var(--text);
   font-size: 13.5px;
+  font-family: inherit;
+  resize: none;
+  line-height: 1.4;
   outline: none;
 }
 
-.composer input::placeholder {
+.composer input::placeholder,
+.composer textarea::placeholder {
   color: var(--muted);
 }
 

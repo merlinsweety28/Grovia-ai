@@ -477,6 +477,34 @@ router.put("/products/:id", requireAdmin, async (req, res) => {
 });
 
 // DELETE /api/products/:id (Admin only)
+// PATCH /api/products/:id/status (Admin only - toggle product active/inactive)
+router.patch("/products/:id/status", requireAdmin, async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid product ID" });
+    }
+    try {
+        const existing = await pool.query("SELECT id FROM products WHERE id = $1", [id]);
+        if (existing.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Product not found" });
+        }
+        const isAvailable = Boolean(req.body?.is_available);
+        await pool.query(
+            `INSERT INTO product_meta (product_id, is_available, updated_by, updated_at)
+             VALUES ($1, $2, $3, NOW())
+             ON CONFLICT (product_id) DO UPDATE SET
+               is_available = EXCLUDED.is_available,
+               updated_by = EXCLUDED.updated_by,
+               updated_at = NOW()`,
+            [id, isAvailable, req.user.id]
+        );
+        return res.json({ success: true, id, is_available: isAvailable });
+    } catch (error) {
+        console.error("Toggle product status error:", error.message);
+        return res.status(500).json({ success: false, message: "Unable to update product status" });
+    }
+});
+
 router.delete("/products/:id", requireAdmin, async (req, res) => {
     const id = parseInt(req.params.id, 10);
     if (!Number.isInteger(id) || id <= 0) {

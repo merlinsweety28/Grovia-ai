@@ -201,6 +201,20 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
     }
   };
 
+  const toggleProductStatus = async (p) => {
+    const nextAvailable = p.is_available === false;
+    try {
+      await apiRequest(`/api/products/${p.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_available: nextAvailable }),
+      });
+      setNotice(`Product "${p.name}" ${nextAvailable ? "activated" : "deactivated"}.`);
+      await Promise.all([loadProducts(), loadOverview()]);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const deleteProduct = async (p) => {
     if (!window.confirm(`Permanently delete "${p.name}" (ID #${p.id}) from Neon PostgreSQL?`)) return;
     setError("");
@@ -418,6 +432,9 @@ export default function AdminDashboard({ user, onOpenAdminLogin, onLogout }) {
                     </td>
                     <td>
                       <div className="btn-row-tight">
+                        <button type="button" className="catalog-btn-sm" onClick={() => toggleProductStatus(p)}>
+                          {p.is_available === false ? "Activate" : "Deactivate"}
+                        </button>
                         <button type="button" className="catalog-btn-sm" onClick={() => openEdit(p)}>Edit</button>
                         <button type="button" className="btn-danger-sm" onClick={() => deleteProduct(p)}>Delete</button>
                       </div>

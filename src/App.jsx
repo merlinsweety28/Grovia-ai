@@ -1232,10 +1232,10 @@ function App() {
         {active === "Chat" && (
           <div className="composer-wrap">
             <div className="composer">
-              <input
+              <textarea
+                rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter" && !streaming) sendMessage(input); }}
                 placeholder={user ? "Ask Grovia anything about groceries, deals, budgets, or meals..." : "Sign in to chat with Grovia AI..."}
                 aria-label="Message Grovia"
               />
