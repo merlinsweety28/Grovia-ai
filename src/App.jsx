@@ -1240,6 +1240,15 @@ function App() {
                   e.target.style.height = "auto";
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    if (!streaming) {
+                      sendMessage(input);
+                      e.target.style.height = "auto";
+                    }
+                  }
+                }}
                 placeholder={user ? "Ask Grovia anything about groceries, deals, budgets, or meals..." : "Sign in to chat with Grovia AI..."}
                 aria-label="Message Grovia"
               />
