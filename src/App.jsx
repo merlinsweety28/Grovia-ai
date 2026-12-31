@@ -4,6 +4,7 @@ import "./theme.css";
 import "./grovia-features.css";
 import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, parseStoredTokenPayload, readApiErrorMessage, setStoredToken } from "./lib/api.js";
 import { normalizeCartState } from "./lib/cartState.js";
+import { shouldSendChatOnEnter } from "./lib/chatInput.js";
 import AnimatedBackground from "./components/AnimatedBackground.jsx";
 import ProductImage from "./components/ProductImage.jsx";
 import MarkdownView from "./components/MarkdownView.jsx";
@@ -257,10 +258,13 @@ function App() {
 
   // Chat state (persisted in Neon PostgreSQL)
   const [conversations, setConversations] = useState([]);
+  const [chatSearch, setChatSearch] = useState("");
+  const [showArchivedChats, setShowArchivedChats] = useState(false);
   const [currentConvId, setCurrentConvId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
+  const sendInFlightRef = useRef(false);
   const [aiStatus, setAiStatus] = useState("");
   const [speakingId, setSpeakingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
@@ -334,10 +338,12 @@ function App() {
       return;
     }
     try {
-      const data = await apiRequest("/api/chats");
+      const params = new URLSearchParams();
+      if (chatSearch.trim()) params.set("search", chatSearch.trim());
+      const data = await apiRequest(`/api/chats${params.size ? `?${params}` : ""}`);
       setConversations(data.conversations || []);
     } catch { /* ignore */ }
-  }, [userId]);
+  }, [userId, chatSearch]);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
@@ -553,6 +559,18 @@ function App() {
     }
   };
 
+  useEffect(() => {
+    if (!user) return;
+    const sharedId = new URLSearchParams(window.location.search).get("chat");
+    if (!sharedId || !/^\d+$/.test(sharedId)) return;
+    apiRequest(`/api/chats/${sharedId}`).then((data) => {
+      setCurrentConvId(Number(sharedId));
+      setMessages(data.messages || []);
+      setActive("Chat");
+      window.history.replaceState({}, "", "/chat");
+    }).catch((err) => showCartToast(err.message || "Unable to open conversation link."));
+  }, [user, showCartToast]);
+
   const renameConversation = async (conv, e) => {
     e.stopPropagation();
     const next = window.prompt("Rename conversation:", conv.title);
@@ -564,6 +582,34 @@ function App() {
       });
       loadConversations();
     } catch (err) { showCartToast(err.message); }
+  };
+
+  const updateConversationWorkspace = async (conv, workspace) => {
+    try {
+      const data = await apiRequest(`/api/chats/${conv.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ workspace }),
+      });
+      setConversations((prev) => prev.map((item) => item.id === conv.id ? { ...item, state: data.conversation.state } : item));
+    } catch (err) { showCartToast(err.message || "Unable to update conversation."); }
+  };
+
+  const shareConversation = async (conv, e) => {
+    e.stopPropagation();
+    const link = new URL(window.location.href);
+    link.searchParams.set("chat", conv.id);
+    try {
+      await navigator.clipboard.writeText(link.toString());
+      showCartToast("Conversation link copied. Sign in is required to open it.");
+    } catch { showCartToast("Unable to copy conversation link in this browser."); }
+  };
+
+  const setConversationFolder = async (conv, e) => {
+    e.stopPropagation();
+    const current = conv.state?.workspace || {};
+    const folder = window.prompt("Project or folder name (leave blank to remove):", current.folder || "");
+    if (folder === null) return;
+    await updateConversationWorkspace(conv, { folder: folder.trim() });
   };
 
   const deleteConversation = async (conv, e) => {
@@ -590,7 +636,8 @@ function App() {
 
   const sendMessage = async (text, opts = {}) => {
     const trimmed = String(text || "").trim();
-    if (!trimmed || streaming) return;
+    if (!trimmed || streaming || sendInFlightRef.current) return;
+    sendInFlightRef.current = true;
 
     if (!user) {
       navigate("Chat");
@@ -605,7 +652,10 @@ function App() {
         setMessages((prev) => prev.map((m) => m.id === botId ? { id: botId, sender: "assistant", content: result.answer, metadata: { products: result.products || [], recipeIntent: guestRecipeIntent } } : m));
       } catch (err) {
         setMessages((prev) => prev.map((m) => m.id === botId ? { ...m, content: err.message || "Grovia AI is unavailable right now." } : m));
-      } finally { setStreaming(false); }
+      } finally {
+        setStreaming(false);
+        sendInFlightRef.current = false;
+      }
       return;
     }
 
@@ -698,6 +748,7 @@ function App() {
       setAiStatus("");
     } finally {
       setStreaming(false);
+      sendInFlightRef.current = false;
     }
   };
 
@@ -1092,10 +1143,11 @@ function App() {
         </nav>
 
         <div className="nav-group recent">
-          <div className="side-heading">RECENT CHATS</div>
+          <div className="side-heading recent-heading"><span>{showArchivedChats ? "ARCHIVED CHATS" : "RECENT CHATS"}</span><button type="button" className="recent-act" onClick={() => setShowArchivedChats((value) => !value)} title={showArchivedChats ? "Show recent chats" : "Show archived chats"}>⇄</button></div>
+          {user && <input className="chat-history-search" value={chatSearch} onChange={(e) => setChatSearch(e.target.value)} placeholder="Search conversations" aria-label="Search conversations" />}
           {!user && <div className="recent-empty">Sign in to sync chat history</div>}
-          {user && conversations.length === 0 && <div className="recent-empty">No saved chats yet</div>}
-          {conversations.map((conv) => (
+          {user && conversations.filter((conv) => Boolean(conv.state?.workspace?.archived) === showArchivedChats).length === 0 && <div className="recent-empty">No saved chats found</div>}
+          {conversations.filter((conv) => Boolean(conv.state?.workspace?.archived) === showArchivedChats).map((conv) => (
             <div key={conv.id} className={`recent-row ${currentConvId === conv.id && active === "Chat" ? "selected" : ""}`}>
               <button className="nav-item recent-item" onClick={() => openConversation(conv.id)} title={conv.title}>
                 <span className="nav-icon"><IconClock size={14} /></span>
@@ -1104,6 +1156,10 @@ function App() {
               <button className="recent-act" onClick={(e) => renameConversation(conv, e)} title="Rename chat" aria-label="Rename chat">
                 <IconEdit size={13} />
               </button>
+              <button className="recent-act" onClick={(e) => { e.stopPropagation(); updateConversationWorkspace(conv, { pinned: !conv.state?.workspace?.pinned }); }} title={conv.state?.workspace?.pinned ? "Unpin chat" : "Pin chat"} aria-label={conv.state?.workspace?.pinned ? "Unpin chat" : "Pin chat"}>⌖</button>
+              <button className="recent-act" onClick={(e) => setConversationFolder(conv, e)} title={`Project${conv.state?.workspace?.folder ? `: ${conv.state.workspace.folder}` : ""}`} aria-label="Set project folder">▱</button>
+              <button className="recent-act" onClick={(e) => { e.stopPropagation(); updateConversationWorkspace(conv, { archived: !showArchivedChats }); }} title={showArchivedChats ? "Restore chat" : "Archive chat"} aria-label={showArchivedChats ? "Restore chat" : "Archive chat"}>⌑</button>
+              <button className="recent-act" onClick={(e) => shareConversation(conv, e)} title="Copy conversation link" aria-label="Copy conversation link">↗</button>
               <button className="recent-act" onClick={(e) => deleteConversation(conv, e)} title="Delete chat" aria-label="Delete chat">
                 <IconTrash size={13} />
               </button>
@@ -1277,13 +1333,7 @@ function App() {
                   e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`;
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    if (!streaming) {
-                      sendMessage(input);
-                      e.target.style.height = "auto";
-                    }
-                  }
+                  if (shouldSendChatOnEnter(e, input, streaming || sendInFlightRef.current)) sendMessage(input);
                 }}
                 placeholder={user ? "Ask Grovia anything about groceries, deals, budgets, or meals..." : "Sign in to chat with Grovia AI..."}
                 aria-label="Message Grovia"

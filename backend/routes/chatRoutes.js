@@ -20,15 +20,19 @@ const aiLimiter = rateLimit({
 
 // List authenticated user's conversations sorted by latest activity
 router.get("/chats", requireAuth, async (req, res) => {
+    const search = String(req.query?.search || "").trim().slice(0, 200);
     try {
         const result = await pool.query(
             `SELECT c.id, c.title, c.created_at, c.updated_at,
+                    c.state,
                     (SELECT COUNT(*)::int FROM chat_messages m WHERE m.conversation_id = c.id) AS message_count
              FROM conversations c
-             WHERE c.user_id = $1
-             ORDER BY c.updated_at DESC
+             WHERE c.user_id = $1 AND ($2 = '' OR c.title ILIKE '%' || $2 || '%' OR EXISTS (
+                 SELECT 1 FROM chat_messages sm WHERE sm.conversation_id = c.id AND sm.content ILIKE '%' || $2 || '%'
+             ))
+             ORDER BY (COALESCE(c.state->'workspace'->>'pinned', 'false') = 'true') DESC, c.updated_at DESC
              LIMIT 100`,
-            [req.user.id]
+            [req.user.id, search]
         );
         return res.json({ success: true, conversations: result.rows });
     } catch (error) {
@@ -78,13 +82,21 @@ router.get("/chats/:id", requireAuth, async (req, res) => {
 // Rename a conversation
 router.patch("/chats/:id", requireAuth, async (req, res) => {
     const id = parseInt(req.params.id, 10);
-    const title = String(req.body?.title || "").trim().slice(0, 200);
+    const title = req.body?.title === undefined ? null : String(req.body.title || "").trim().slice(0, 200);
+    const workspace = req.body?.workspace;
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ success: false, message: "Invalid conversation ID" });
-    if (!title) return res.status(400).json({ success: false, message: "Conversation title is required" });
+    if (title !== null && !title) return res.status(400).json({ success: false, message: "Conversation title is required" });
+    if (title === null && (!workspace || typeof workspace !== "object" || Array.isArray(workspace))) {
+        return res.status(400).json({ success: false, message: "A title or workspace update is required" });
+    }
     try {
         const result = await pool.query(
-            "UPDATE conversations SET title = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3 RETURNING *",
-            [title, id, req.user.id]
+            `UPDATE conversations
+             SET title = COALESCE($1, title),
+                 state = CASE WHEN $2::jsonb IS NULL THEN state ELSE jsonb_set(COALESCE(state, '{}'::jsonb), '{workspace}', COALESCE(state->'workspace', '{}'::jsonb) || $2::jsonb, TRUE) END,
+                 updated_at = NOW()
+             WHERE id = $3 AND user_id = $4 RETURNING *`,
+            [title, workspace ? JSON.stringify(workspace) : null, id, req.user.id]
         );
         if (result.rows.length === 0) return res.status(404).json({ success: false, message: "Conversation not found" });
         return res.json({ success: true, conversation: result.rows[0] });

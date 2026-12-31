@@ -14,6 +14,25 @@
   color: var(--muted);
 }
 
+.recent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat-history-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 4px 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: inherit;
+  background: rgba(255, 255, 255, .045);
+  font: inherit;
+  font-size: 12px;
+}
+
 .recent-row {
   display: flex;
   align-items: center;
