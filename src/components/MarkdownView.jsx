@@ -1,7 +1,54 @@
+import { useState } from "react";
+
 /**
  * Lightweight, safe Markdown renderer for Grovia AI responses.
  * Renders headings, bold, inline code, bullet/numbered lists, blockquotes, and tables as React elements (no innerHTML).
  */
+function PaginatedMarkdownTable({ headers, rows }) {
+  const [visibleCount, setVisibleCount] = useState(5);
+  const total = rows.length;
+  const shown = Math.min(visibleCount, total);
+
+  return (
+    <div className="md-table-wrap">
+      <table className="md-table">
+        <thead>
+          <tr>{headers.map((h, idx) => <th key={idx}>{renderInline(h)}</th>)}</tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, visibleCount).map((r, rIdx) => (
+            <tr key={rIdx}>
+              {headers.map((_, cIdx) => <td key={cIdx}>{renderInline(r[cIdx] || "")}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {total > 5 && (
+        <div className="chat-prod-controls" style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", padding: "0 4px", fontSize: "12px" }}>
+          <span className="muted-sm">Showing {shown} of {total} products</span>
+          {shown < total && (
+            <button
+              type="button"
+              className="catalog-btn-sm"
+              onClick={() => setVisibleCount((c) => Math.min(c + 5, total))}
+            >
+              View More
+            </button>
+          )}
+          {visibleCount > 5 && (
+            <button
+              type="button"
+              className="catalog-btn-sm"
+              onClick={() => setVisibleCount(5)}
+            >
+              Show Less
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 function renderInline(text) {
   const parts = [];
   const regex = /(\*\*[^*]+\*\*|`[^`]+`|₹[\d,]+(?:\.\d{1,2})?)/g;
@@ -53,20 +100,7 @@ export default function MarkdownView({ content }) {
         i++;
       }
       blocks.push(
-        <div key={`tbl-${i}`} className="md-table-wrap">
-          <table className="md-table">
-            <thead>
-              <tr>{headers.map((h, idx) => <th key={idx}>{renderInline(h)}</th>)}</tr>
-            </thead>
-            <tbody>
-              {rows.map((r, rIdx) => (
-                <tr key={rIdx}>
-                  {headers.map((_, cIdx) => <td key={cIdx}>{renderInline(r[cIdx] || "")}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <PaginatedMarkdownTable key={`tbl-${i}`} headers={headers} rows={rows} />
       );
       continue;
     }
