@@ -1,85 +1,63 @@
-// Curated high-resolution grocery product photographs (Unsplash CDN).
-// Used when a Neon PostgreSQL product does not have a custom image_url set.
-const u = (id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=640&q=80`;
+// Product images are sourced strictly from verified real URLs stored in Neon
+// PostgreSQL (product_meta.image_url). When a product does not yet have a
+// verified matching photo (or the image fails to load), a clean inline SVG
+// placeholder is used — never an unrelated generic grocery photograph.
 
-const KEYWORD_IMAGES = [
-  // Fruits
-  { match: ["apple"], url: u("1560806887-1e4cd0b6cbd6") },
-  { match: ["banana"], url: u("1571771894821-ce9b6c11b08e") },
-  { match: ["mango"], url: u("1553279768-865429fa0078") },
-  { match: ["orange", "citrus"], url: u("1547514701-42782101795e") },
-  { match: ["grape"], url: u("1537640538966-79f369143f8f") },
-  { match: ["papaya"], url: u("1517282009859-f000ec3b26fe") },
-  { match: ["guava"], url: u("1536511132770-e5058c7e8c46") },
-  { match: ["pineapple"], url: u("1550258987-190a2d41a8ba") },
+function escapeXml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
 
-  // Vegetables
-  { match: ["tomato"], url: u("1592924357228-91a4daadcfea") },
-  { match: ["potato"], url: u("1518977676601-b53f82aba655") },
-  { match: ["onion"], url: u("1508747703725-719777637510") },
-  { match: ["carrot"], url: u("1598170845058-32b9d6a5da37") },
-  { match: ["bean"], url: u("1567375698348-5d9d5ae99de0") },
-  { match: ["cabbage"], url: u("1594282486552-05b4d80fbb9f") },
-  { match: ["spinach", "leafy", "greens"], url: u("1576045057995-568f588f82fb") },
-  { match: ["cucumber"], url: u("1449300079323-02e209d9d3a6") },
+function getCategoryPalette(category) {
+  const cat = String(category || "").toLowerCase();
+  if (cat.includes("fruit")) return { bg: "#eef7ee", accent: "#2f7a46", text: "#1e4f2d" };
+  if (cat.includes("vegetable")) return { bg: "#edf6f0", accent: "#2a6f4c", text: "#194530" };
+  if (cat.includes("dairy")) return { bg: "#eef5fb", accent: "#35669a", text: "#1e3d5e" };
+  if (cat.includes("bakery")) return { bg: "#faf3ea", accent: "#9a632c", text: "#5f3b17" };
+  if (cat.includes("beverage")) return { bg: "#eef6f6", accent: "#286e75", text: "#164348" };
+  if (cat.includes("snack")) return { bg: "#fbf3eb", accent: "#a35b2a", text: "#633516" };
+  if (cat.includes("spice") || cat.includes("masala") || cat.includes("oil")) {
+    return { bg: "#fbf2e9", accent: "#a15022", text: "#612f13" };
+  }
+  if (cat.includes("grain") || cat.includes("flour") || cat.includes("dal") || cat.includes("pantry")) {
+    return { bg: "#f6f3ea", accent: "#7f6834", text: "#4c3e1e" };
+  }
+  if (cat.includes("clean") || cat.includes("household") || cat.includes("personal")) {
+    return { bg: "#eff4f7", accent: "#3b657d", text: "#213a49" };
+  }
+  return { bg: "#f2f5f2", accent: "#3b6e52", text: "#1f3d2d" };
+}
 
-  // Dairy & Eggs
-  { match: ["milk"], url: u("1563636619-e9143da7973b") },
-  { match: ["egg"], url: u("1506976785307-8732e854ad03") },
-  { match: ["butter"], url: u("1589985270826-4b7bb135bc9d") },
-  { match: ["cheese", "paneer"], url: u("1486297678162-eb2a19b0a32d") },
-  { match: ["curd", "yogurt", "cream"], url: u("1488477181946-6428a0291777") },
+export function buildProductPlaceholder(product) {
+  const name = String(product?.name || "Grovia Item").trim();
+  const category = String(product?.category || "Grovia Catalog").trim();
+  const shortName = name.length > 26 ? `${name.slice(0, 24)}…` : name;
+  const shortCat = category.length > 28 ? `${category.slice(0, 26)}…` : category;
+  const { bg, accent, text } = getCategoryPalette(category);
 
-  // Bakery, Grains & Staples
-  { match: ["pasta", "penne", "spaghetti"], url: u("1621996346565-e3dbc646d9a9") },
-  { match: ["sauce"], url: u("1572441713132-c542fc4fe282") },
-  { match: ["batter", "idli", "dosa"], url: u("1630383249896-424e482df921") },
-  { match: ["mint", "coriander", "herb", "oregano"], url: u("1576045057995-568f588f82fb") },
-  { match: ["ginger", "garlic"], url: u("1615485500704-8e990f9900f7") },
-  { match: ["bread", "bun", "bakery"], url: u("1509440159596-0249088772ff") },
-  { match: ["rice"], url: u("1586201375761-83865001e31c") },
-  { match: ["wheat", "flour", "atta"], url: u("1509440159596-0249088772ff") },
-  { match: ["oat", "cereal"], url: u("1517673132405-a56a62b18caf") },
-  { match: ["barley", "millet", "quinoa", "dal", "lentil", "pulse"], url: u("1586201375761-83865001e31c") },
-  { match: ["corn"], url: u("1551754655-cd27e38d2076") },
-  { match: ["oil"], url: u("1474979266404-7eaacbcd87c5") },
-  { match: ["spice", "masala", "turmeric", "pepper", "cumin", "coriander", "chilli", "flake"], url: u("1596040033229-a9821ebd058d") },
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+  <rect width="480" height="360" fill="${bg}"/>
+  <circle cx="240" cy="142" r="46" fill="${accent}" opacity="0.14"/>
+  <rect x="218" y="122" width="44" height="40" rx="8" fill="none" stroke="${accent}" stroke-width="3.5"/>
+  <path d="M226 150l10-12 8 9 7-8 5 11" fill="none" stroke="${accent}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="240" y="222" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="22" font-weight="600" fill="${text}">${escapeXml(shortName)}</text>
+  <text x="240" y="250" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" fill="${accent}" opacity="0.9">${escapeXml(shortCat)}</text>
+  <text x="240" y="280" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" fill="${text}" opacity="0.55">Photo pending verification</text>
+</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
-  // Beverages
-  { match: ["green tea"], url: u("1556881286-fc6915169721") },
-  { match: ["coffee"], url: u("1509042239860-f550ce710b93") },
-  { match: ["tea"], url: u("1544787219-7f47ccb76574") },
-  { match: ["coconut water", "coconut"], url: u("1525385133512-2f3bdd039054") },
-  { match: ["juice"], url: u("1600271886742-f049cd451bba") },
-
-  // Snacks
-  { match: ["biscuit", "cookie"], url: u("1499636136210-6f4ee915583e") },
-  { match: ["chip", "crisp"], url: u("1566478989037-eec170784d0b") },
-  { match: ["popcorn"], url: u("1578849278619-e73505e9610f") },
-  { match: ["cracker"], url: u("1558961363-fa8fdf82db35") },
-
-  // Household
-  { match: ["soap"], url: u("1600857544200-b2f666a9a2ec") },
-  { match: ["detergent", "dishwash", "cleaner"], url: u("1585421514738-01798e348b17") },
-  { match: ["tissue", "paper"], url: u("1584556812952-905ffd0c611a") },
-];
-
-const CATEGORY_IMAGES = {
-  fruits: u("1619566636858-adf3ef46400b"),
-  vegetables: u("1540420773420-3366772f4999"),
-  dairy: u("1550583724-b2692b85b150"),
-  grains: u("1574323347407-f5e1ad6d020b"),
-  beverages: u("1544145945-f90425340c7e"),
-  snacks: u("1621939514649-280e2ee25f60"),
-  household: u("1583947215259-38e31be8751f"),
-};
-
-export const FALLBACK_GROCERY_IMAGE = u("1542838132-92c53300491e");
+export const FALLBACK_GROCERY_IMAGE = buildProductPlaceholder({
+  name: "Product",
+  category: "Grovia",
+});
 
 export function getFallbackProductImage(product) {
-  const cat = String(product?.category || "").trim().toLowerCase();
-  if (cat && CATEGORY_IMAGES[cat]) return CATEGORY_IMAGES[cat];
-  return FALLBACK_GROCERY_IMAGE;
+  return buildProductPlaceholder(product);
 }
 
 export function getProductImage(product) {
@@ -87,13 +65,5 @@ export function getProductImage(product) {
   if (custom && /^https?:\/\//i.test(custom)) {
     return custom;
   }
-
-  const name = String(product?.name || "").toLowerCase();
-  for (const entry of KEYWORD_IMAGES) {
-    if (entry.match.some((kw) => name.includes(kw))) {
-      return entry.url;
-    }
-  }
-
-  return getFallbackProductImage(product);
+  return buildProductPlaceholder(product);
 }

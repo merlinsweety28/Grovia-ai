@@ -1,19 +1,17 @@
 import { useState } from "react";
-import { FALLBACK_GROCERY_IMAGE, getFallbackProductImage, getProductImage } from "../lib/productImages.js";
+import { getFallbackProductImage, getProductImage } from "../lib/productImages.js";
 
 export default function ProductImage({ product, className = "", alt }) {
   const primary = getProductImage(product);
-  const categoryFallback = getFallbackProductImage(product);
-  const [failedUrls, setFailedUrls] = useState({});
+  const placeholder = getFallbackProductImage(product);
+  const [failedUrl, setFailedUrl] = useState(null);
 
-  let src = primary;
-  if (failedUrls[primary]) {
-    src = failedUrls[categoryFallback] ? FALLBACK_GROCERY_IMAGE : categoryFallback;
-  }
+  const src = failedUrl === primary ? placeholder : primary;
 
   const handleError = () => {
-    if (src === FALLBACK_GROCERY_IMAGE) return;
-    setFailedUrls((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+    if (src !== placeholder) {
+      setFailedUrl(primary);
+    }
   };
 
   return (
@@ -23,6 +21,7 @@ export default function ProductImage({ product, className = "", alt }) {
       className={className}
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
       onError={handleError}
     />
   );
