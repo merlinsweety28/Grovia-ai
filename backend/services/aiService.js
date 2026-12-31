@@ -46,10 +46,13 @@ function buildSystemPrompt(state = {}) {
         .join("\n");
 }
 
-async function callLlmWithRetry({ baseUrl, apiKey, body }, retries = 2) {
+async function callLlmWithRetry({ baseUrl, apiKey, body, signal }, retries = 2) {
     let lastErr = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
         const controller = new AbortController();
+        const abortFromCaller = () => controller.abort();
+        if (signal?.aborted) controller.abort();
+        else signal?.addEventListener("abort", abortFromCaller, { once: true });
         const timeout = setTimeout(() => controller.abort(), 35000);
         try {
             const resp = await fetch(`${baseUrl}/chat/completions`, {
@@ -62,6 +65,7 @@ async function callLlmWithRetry({ baseUrl, apiKey, body }, retries = 2) {
                 signal: controller.signal,
             });
             clearTimeout(timeout);
+            signal?.removeEventListener("abort", abortFromCaller);
 
             if (resp.ok) {
                 return await resp.json();
@@ -77,6 +81,8 @@ async function callLlmWithRetry({ baseUrl, apiKey, body }, retries = 2) {
             await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
         } catch (err) {
             clearTimeout(timeout);
+            signal?.removeEventListener("abort", abortFromCaller);
+            if (signal?.aborted) throw err;
             lastErr = err;
             if (lastErr.retryable === false || attempt === retries) throw lastErr;
             await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
@@ -96,6 +102,7 @@ export async function runAgentTurn({
     message,
     onStatus = () => {},
     onChunk = () => {},
+    signal,
 }) {
     const { apiKey, baseUrl, model } = getAiEndpointConfig();
     if (!apiKey) {
@@ -126,6 +133,7 @@ export async function runAgentTurn({
     let finalText = "";
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
+        if (signal?.aborted) throw new DOMException("Generation stopped", "AbortError");
         onStatus(round === 0 ? "Reasoning and planning..." : "Processing live store data...");
         const data = await callLlmWithRetry({
             baseUrl,
@@ -137,6 +145,7 @@ export async function runAgentTurn({
                 tool_choice: "auto",
                 temperature: 0.3,
             },
+            signal,
         });
 
         const choice = data?.choices?.[0];
@@ -146,6 +155,7 @@ export async function runAgentTurn({
         if (Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
             messages.push(msg);
             for (const tc of msg.tool_calls) {
+                if (signal?.aborted) throw new DOMException("Generation stopped", "AbortError");
                 const fnName = tc.function?.name;
                 let fnArgs = {};
                 try {

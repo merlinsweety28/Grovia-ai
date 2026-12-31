@@ -1827,3 +1827,25 @@
 .featured-promo-card .product-footer { margin-top: auto; }
 .admin-deals-subheading { margin: 28px 0 14px; }
 @media (max-width: 560px) { .featured-deals-heading { align-items: flex-start; flex-direction: column; }.featured-deals-heading .discount-count-pill { align-self: flex-start; } }
+
+/* Chat voice input and generation controls */
+.voice-button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--text);
+  background: rgba(255,255,255,.055);
+  cursor: pointer;
+  transition: color .18s ease, background .18s ease, transform .18s ease;
+}
+.voice-button:hover:not(:disabled), .voice-button.is-listening {
+  color: #fff;
+  background: #16835a;
+  transform: translateY(-1px);
+}
+.voice-button:disabled { opacity: .45; cursor: not-allowed; }
+.voice-notice { margin: 7px 4px 0; color: var(--muted); font-size: 11px; }
+.send-button:disabled { opacity: .5; cursor: not-allowed; }

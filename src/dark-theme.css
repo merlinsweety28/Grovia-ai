@@ -1,0 +1,145 @@
+/* Central dark-mode skin: palette is defined by the variables in theme.css. */
+html[data-theme="dark"] { background: #191A2E; color-scheme: dark; }
+html[data-theme="dark"] body { background: #191A2E; }
+
+.app.theme-dark {
+  background: var(--bg);
+  color: var(--text);
+}
+.app.theme-dark .sidebar { background: linear-gradient(175deg, #15213D, #111a32); }
+.app.theme-dark .main,
+.app.theme-dark .content,
+.app.theme-dark .view-transition { background-color: transparent; }
+.app.theme-dark .topbar { background: rgba(21, 33, 61, .88); border-color: var(--line); }
+.app.theme-dark .panel-card,
+.app.theme-dark .feature-card,
+.app.theme-dark .product-card,
+.app.theme-dark .deal-spotlight,
+.app.theme-dark .combo-card,
+.app.theme-dark .budget-ai-plan,
+.app.theme-dark .kpi-card,
+.app.theme-dark .catalog-state,
+.app.theme-dark .empty-state,
+.app.theme-dark .admin-card,
+.app.theme-dark .settings-section,
+.app.theme-dark .modal-card,
+.app.theme-dark .auth-card,
+.app.theme-dark .invoice-modal,
+.app.theme-dark .cart-drawer,
+.app.theme-dark .cart-drawer-footer,
+.app.theme-dark .chat-history-search,
+.app.theme-dark .grovia-select-menu,
+.app.theme-dark .grovia-select-options,
+.app.theme-dark .category-dropdown-menu,
+.app.theme-dark .dropdown-menu {
+  color: var(--text);
+  background-color: var(--panel-solid);
+  border-color: var(--line);
+  box-shadow: var(--shadow-card);
+}
+.app.theme-dark .feature-card,
+.app.theme-dark .product-card,
+.app.theme-dark .panel-card { background-image: linear-gradient(145deg, rgba(21, 33, 61, .48), rgba(15, 51, 96, .97)); }
+.app.theme-dark .feature-card:hover,
+.app.theme-dark .product-card:hover,
+.app.theme-dark .panel-card:hover { border-color: rgba(233, 69, 97, .5); box-shadow: var(--shadow-hover); }
+.app.theme-dark .new-chat,
+.app.theme-dark .btn-primary,
+.app.theme-dark .send-button,
+.app.theme-dark .btn-add-cart,
+.app.theme-dark .grovia-select-add-btn,
+.app.theme-dark .checkout-button,
+.app.theme-dark .admin-primary-btn {
+  color: #fff !important;
+  background: #E94561 !important;
+  border-color: #E94561 !important;
+  box-shadow: 0 7px 18px rgba(233, 69, 97, .2) !important;
+}
+.app.theme-dark .new-chat:hover,
+.app.theme-dark .btn-primary:hover:not(:disabled),
+.app.theme-dark .send-button:hover:not(:disabled),
+.app.theme-dark .btn-add-cart:hover:not(:disabled),
+.app.theme-dark .checkout-button:hover:not(:disabled) {
+  background: #f0647a !important;
+  border-color: #f0647a !important;
+  transform: translateY(-1px);
+}
+.app.theme-dark .nav-item:hover,
+.app.theme-dark .nav-item.active,
+.app.theme-dark .recent-row.selected .nav-item,
+.app.theme-dark .tab-pill.active,
+.app.theme-dark .category-chip.active,
+.app.theme-dark .category-chips button.active,
+.app.theme-dark .grovia-select-option.is-selected {
+  color: #ff8da0 !important;
+  background: rgba(233, 69, 97, .16) !important;
+  border-color: rgba(233, 69, 97, .38) !important;
+}
+.app.theme-dark :is(input, select, textarea, .catalog-input, .catalog-select, .grovia-select-trigger) {
+  color: var(--text);
+  background-color: #15213D;
+  border-color: var(--line);
+}
+.app.theme-dark :is(input, select, textarea)::placeholder { color: #9baac2; }
+.app.theme-dark :is(input, select, textarea):focus,
+.app.theme-dark .composer:focus-within,
+.app.theme-dark .grovia-select-trigger:focus-visible {
+  border-color: #E94561 !important;
+  box-shadow: 0 0 0 3px rgba(233, 69, 97, .16) !important;
+}
+.app.theme-dark .composer,
+.app.theme-dark .message-body,
+.app.theme-dark .cart-page-item,
+.app.theme-dark .list-item,
+.app.theme-dark .admin-table-wrap,
+.app.theme-dark .grovia-select-options { background-color: #0F3360; border-color: var(--line); }
+.app.theme-dark .message.user .message-body { color: #fff; background: linear-gradient(125deg, #E94561, #ca3856); border-color: rgba(255,255,255,.12); }
+.app.theme-dark .message.user .message-body small { color: rgba(255,255,255,.76); }
+.app.theme-dark .message.assistant .message-body { color: var(--text); }
+.app.theme-dark .grovia-select-option:hover,
+.app.theme-dark .grovia-select-option.is-active,
+.app.theme-dark .admin-search-option:hover { background: rgba(233, 69, 97, .12); }
+.app.theme-dark .recent-act:hover,
+.app.theme-dark .catalog-btn:hover:not(:disabled),
+.app.theme-dark .icon-btn-sm:hover,
+.app.theme-dark .topbar-icon-btn:hover { color: #ff8da0; border-color: rgba(233, 69, 97, .45); }
+.app.theme-dark :is(h1,h2,h3,h4,strong,.product-title,.catalog-header h2) { color: #F9F9F9; }
+.app.theme-dark :is(small,.muted-sm,.composer-note,.muted,.feature-card p,.product-meta,.recent-empty) { color: #a8b6cc; }
+.app.theme-dark .welcome-wrap h1 em,
+.app.theme-dark .feature-card .feature-tag,
+.app.theme-dark .feature-card .card-arrow,
+.app.theme-dark .chat-prod-name { color: #ff8da0; }
+.app.theme-dark .sidebar-backdrop { background: rgba(7, 12, 28, .68); }
+.app.theme-dark .cart-toast,
+.app.theme-dark .alert-success { color: #f9f9f9; background: #15213D; border-color: rgba(233, 69, 97, .42); }
+.app.theme-dark .voice-button { color: #f9f9f9; background: #15213D; border-color: var(--line); }
+.app.theme-dark .voice-button:hover:not(:disabled),
+.app.theme-dark .voice-button.is-listening { background: #E94561; }
+
+/* The signed-out auth view lives outside .app, but follows the same dark palette. */
+html[data-theme="dark"] .login-page,
+html[data-theme="dark"] .login-shell,
+html[data-theme="dark"] .auth-page { color: #F9F9F9; background-color: #191A2E; }
+html[data-theme="dark"] .login-card,
+html[data-theme="dark"] .login-panel,
+html[data-theme="dark"] .login-form-panel { color: #F9F9F9; background: #0F3360; border-color: rgba(132,165,207,.19); }
+html[data-theme="dark"] .login-page button[type="submit"],
+html[data-theme="dark"] .login-page .login-submit { color: #fff; background: #E94561; border-color: #E94561; }
+html[data-theme="dark"] .grovia-login-page { color: #F9F9F9; background: #191A2E; }
+html[data-theme="dark"] .grovia-login-page .login-mesh {
+  background: radial-gradient(ellipse 75% 65% at 15% 18%, rgba(233,69,97,.13), transparent 60%),
+    radial-gradient(ellipse 75% 65% at 88% 22%, rgba(15,51,96,.42), transparent 58%),
+    linear-gradient(155deg, #191A2E 0%, #15213D 100%);
+}
+html[data-theme="dark"] .grovia-login-page .login-orb { opacity: .22; }
+html[data-theme="dark"] .grovia-login-page .login-orb-emerald { background: radial-gradient(circle, rgba(233,69,97,.28), transparent 70%); }
+html[data-theme="dark"] .grovia-login-page .login-orb-mint { background: radial-gradient(circle, rgba(15,51,96,.45), transparent 70%); }
+html[data-theme="dark"] .grovia-login-page .login-orb-turquoise { background: radial-gradient(circle, rgba(233,69,97,.16), transparent 72%); }
+html[data-theme="dark"] .grovia-login-page .login-glass-card { background: linear-gradient(155deg, rgba(15,51,96,.96), rgba(21,33,61,.98)); border-color: rgba(132,165,207,.24); box-shadow: 0 28px 70px rgba(3,10,26,.38); }
+html[data-theme="dark"] .grovia-login-page .login-logo-badge,
+html[data-theme="dark"] .grovia-login-page .login-submit-btn { color: #fff; background: #E94561; border-color: #E94561; }
+html[data-theme="dark"] .grovia-login-page .login-wordmark { background-image: linear-gradient(120deg, #F9F9F9 15%, #ff8da0 90%); }
+html[data-theme="dark"] .grovia-login-page :is(.login-input, input) { color: #F9F9F9; background: #15213D; border-color: rgba(132,165,207,.25); }
+html[data-theme="dark"] .grovia-login-page :is(.login-input, input):focus { border-color: #E94561; box-shadow: 0 0 0 3px rgba(233,69,97,.16); }
+html[data-theme="dark"] .grovia-login-page :is(.login-brand-text span, .login-heading, .login-switch, .login-guest-link) { color: #F9F9F9; }
+html[data-theme="dark"] .grovia-login-page .login-submit-btn:hover:not(:disabled) { background: #f0647a; }

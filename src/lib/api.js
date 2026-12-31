@@ -110,6 +110,7 @@ export async function apiRequest(path, options = {}) {
     });
   } catch (fetchErr) {
     if (timer) clearTimeout(timer);
+    if (externalSignal?.aborted) throw fetchErr;
     const isTimeout = fetchErr?.name === "AbortError";
     const err = new Error(
       isTimeout

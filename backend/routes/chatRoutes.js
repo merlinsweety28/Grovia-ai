@@ -151,8 +151,13 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
     res.setHeader("Connection", "keep-alive");
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders?.();
+    const streamController = new AbortController();
+    res.on("close", () => {
+        if (!res.writableEnded) streamController.abort();
+    });
 
     const sendEvent = (event, data) => {
+        if (streamController.signal.aborted || res.writableEnded) return;
         res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
@@ -194,6 +199,7 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
                 message: content,
                 onStatus: (stage) => sendEvent("status", { stage }),
                 onChunk: (delta) => sendEvent("delta", { text: delta }),
+                signal: streamController.signal,
             });
 
             fullText = agentResult.text;
@@ -208,6 +214,7 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
                 sendEvent("products", { products: recommendedProducts });
             }
         } catch (aiErr) {
+            if (streamController.signal.aborted) return;
             console.error("AI agent error:", aiErr.message);
             const fallback = await buildUnconfiguredResponse(content);
             fullText = `> Note: The AI provider encountered a temporary error (\`${aiErr.message}\`). Showing live database results instead.\n\n${fallback}`;

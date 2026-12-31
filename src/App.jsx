@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./App.css";
 import "./theme.css";
 import "./grovia-features.css";
+import "./dark-theme.css";
 import { API_BASE_URL, apiRequest, formatDiscountLabel, formatPrice, getProductPricing, getStoredToken, parseStoredTokenPayload, readApiErrorMessage, setStoredToken } from "./lib/api.js";
 import { normalizeCartState } from "./lib/cartState.js";
 import { shouldSendChatOnEnter } from "./lib/chatInput.js";
@@ -265,6 +266,10 @@ function App() {
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const sendInFlightRef = useRef(false);
+  const activeRequestRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState("");
   const [aiStatus, setAiStatus] = useState("");
   const [speakingId, setSpeakingId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
@@ -638,6 +643,8 @@ function App() {
     const trimmed = String(text || "").trim();
     if (!trimmed || streaming || sendInFlightRef.current) return;
     sendInFlightRef.current = true;
+    const requestController = new AbortController();
+    activeRequestRef.current = requestController;
 
     if (!user) {
       navigate("Chat");
@@ -648,13 +655,15 @@ function App() {
       const guestRecipeIntent = /recipe|ingredients|biryani|pasta|dosa|meal|grocery list|shopping list|budget/i.test(trimmed);
       setMessages((prev) => [...prev, { id: userId, sender: "user", content: trimmed }, { id: botId, sender: "assistant", content: "", metadata: { products: [] } }]);
       try {
-        const result = await apiRequest("/api/guest/chat", { method: "POST", body: JSON.stringify({ content: trimmed }) });
+        const result = await apiRequest("/api/guest/chat", { method: "POST", body: JSON.stringify({ content: trimmed }), signal: requestController.signal });
         setMessages((prev) => prev.map((m) => m.id === botId ? { id: botId, sender: "assistant", content: result.answer, metadata: { products: result.products || [], recipeIntent: guestRecipeIntent } } : m));
       } catch (err) {
+        if (err.name === "AbortError") return;
         setMessages((prev) => prev.map((m) => m.id === botId ? { ...m, content: err.message || "Grovia AI is unavailable right now." } : m));
       } finally {
         setStreaming(false);
         sendInFlightRef.current = false;
+        activeRequestRef.current = null;
       }
       return;
     }
@@ -690,6 +699,7 @@ function App() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ content: trimmed, regenerate: Boolean(opts.regenerate) }),
+        signal: requestController.signal,
       });
 
       if (!response.ok) {
@@ -741,6 +751,10 @@ function App() {
 
       loadConversations();
     } catch (err) {
+      if (err.name === "AbortError") {
+        setMessages((prev) => prev.map((m) => m.id.startsWith("streaming-") && !m.content ? { ...m, content: "Generation stopped." } : m));
+        return;
+      }
       setMessages((prev) => [
         ...prev,
         { id: `err-${Date.now()}`, sender: "assistant", content: `Error: ${err.message}` },
@@ -749,7 +763,39 @@ function App() {
     } finally {
       setStreaming(false);
       sendInFlightRef.current = false;
+      activeRequestRef.current = null;
     }
+  };
+
+  const stopGeneration = () => {
+    activeRequestRef.current?.abort();
+    setAiStatus("");
+  };
+
+  const toggleVoiceInput = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoiceNotice("Voice input is not supported in this browser. You can type your request instead.");
+      window.setTimeout(() => setVoiceNotice(""), 4200);
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
+    recognition.lang = navigator.language || "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.onstart = () => { setListening(true); setVoiceNotice("Listening… edit the transcription before sending."); };
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results).map((result) => result[0]?.transcript || "").join("");
+      setInput((current) => `${current}${current && !current.endsWith(" ") ? " " : ""}${transcript}`);
+    };
+    recognition.onerror = () => setVoiceNotice("Could not capture speech. Check microphone access and try again.");
+    recognition.onend = () => { setListening(false); recognitionRef.current = null; window.setTimeout(() => setVoiceNotice(""), 4200); };
+    recognition.start();
   };
 
   const copyMessage = async (msg) => {
@@ -1340,15 +1386,28 @@ function App() {
               />
               <div className="composer-tools">
                 <button
-                  className="send-button"
+                  className={`voice-button ${listening ? "is-listening" : ""}`}
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  aria-label={listening ? "Stop voice input" : "Start voice input"}
+                  aria-pressed={listening}
+                  title={listening ? "Stop voice input" : "Dictate a message"}
                   disabled={streaming}
-                  onClick={() => sendMessage(input)}
-                  aria-label="Send message"
                 >
-                  {streaming ? "…" : <IconSend size={17} />}
+                  {listening ? "■" : "🎙"}
+                </button>
+                <button
+                  className="send-button"
+                  disabled={!streaming && !input.trim()}
+                  onClick={() => streaming ? stopGeneration() : sendMessage(input)}
+                  aria-label={streaming ? "Stop generation" : "Send message"}
+                  title={streaming ? "Stop generation" : "Send message"}
+                >
+                  {streaming ? "■" : <IconSend size={17} />}
                 </button>
               </div>
             </div>
+            {voiceNotice && <div className="voice-notice" role="status">{voiceNotice}</div>}
             <p className="composer-note">
               <IconSparkle size={11} className="spark" />{" "}
               {aiHealth.aiConfigured
