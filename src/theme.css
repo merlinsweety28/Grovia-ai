@@ -1256,6 +1256,8 @@
 .composer input,
 .composer textarea {
   flex: 1;
+  max-height: 180px;
+  overflow-y: auto;
   border: 0;
   background: transparent;
   color: var(--text);
