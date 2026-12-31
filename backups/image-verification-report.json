@@ -1,0 +1,492 @@
+{
+  "generatedAt": "2026-12-31T10:04:29.319Z",
+  "sourceReportAvailable": false,
+  "activeProducts": 500,
+  "localFilesPresentAndSignatureValid": 380,
+  "missingOrInvalid": 120,
+  "invalidFiles": [],
+  "missingProducts": [
+    {
+      "id": 5589,
+      "name": "Almond butter"
+    },
+    {
+      "id": 5615,
+      "name": "Aluminium foil"
+    },
+    {
+      "id": 5211,
+      "name": "Amaranth leaves"
+    },
+    {
+      "id": 5592,
+      "name": "Anti-dandruff shampoo"
+    },
+    {
+      "id": 5561,
+      "name": "Badam drink mix"
+    },
+    {
+      "id": 5368,
+      "name": "Barnyard millet"
+    },
+    {
+      "id": 5590,
+      "name": "Bathing soap"
+    },
+    {
+      "id": 5283,
+      "name": "Body wash"
+    },
+    {
+      "id": 5355,
+      "name": "Bombay rava"
+    },
+    {
+      "id": 5471,
+      "name": "Bread"
+    },
+    {
+      "id": 5278,
+      "name": "Breakfast muesli"
+    },
+    {
+      "id": 5613,
+      "name": "Brooms"
+    },
+    {
+      "id": 5280,
+      "name": "Choco flakes"
+    },
+    {
+      "id": 5560,
+      "name": "Chocolate health drink"
+    },
+    {
+      "id": 5445,
+      "name": "Coconut chutney powder"
+    },
+    {
+      "id": 5276,
+      "name": "Cola"
+    },
+    {
+      "id": 5187,
+      "name": "Curry leaf podi"
+    },
+    {
+      "id": 5195,
+      "name": "Dairy whitener"
+    },
+    {
+      "id": 5287,
+      "name": "Dental floss"
+    },
+    {
+      "id": 5599,
+      "name": "Deodorant"
+    },
+    {
+      "id": 5604,
+      "name": "Detergent bar"
+    },
+    {
+      "id": 5606,
+      "name": "Dishwashing bar"
+    },
+    {
+      "id": 5387,
+      "name": "Dried black beans"
+    },
+    {
+      "id": 5159,
+      "name": "Dried white peas"
+    },
+    {
+      "id": 5558,
+      "name": "Drinking chocolate powder"
+    },
+    {
+      "id": 5430,
+      "name": "Dry coconut"
+    },
+    {
+      "id": 5416,
+      "name": "Dry ginger powder"
+    },
+    {
+      "id": 5288,
+      "name": "Face wash"
+    },
+    {
+      "id": 5556,
+      "name": "Filter coffee powder"
+    },
+    {
+      "id": 5018,
+      "name": "Fresh Coconut"
+    },
+    {
+      "id": 5166,
+      "name": "Fried chana"
+    },
+    {
+      "id": 5484,
+      "name": "Fruit cake"
+    },
+    {
+      "id": 5425,
+      "name": "Garlic paste"
+    },
+    {
+      "id": 5444,
+      "name": "Garlic pickle"
+    },
+    {
+      "id": 5417,
+      "name": "Garlic powder"
+    },
+    {
+      "id": 5424,
+      "name": "Ginger paste"
+    },
+    {
+      "id": 5315,
+      "name": "Gongura pickle"
+    },
+    {
+      "id": 5516,
+      "name": "Grapes"
+    },
+    {
+      "id": 5501,
+      "name": "Green beans"
+    },
+    {
+      "id": 5427,
+      "name": "Green chilli paste"
+    },
+    {
+      "id": 5593,
+      "name": "Hair conditioner"
+    },
+    {
+      "id": 5285,
+      "name": "Hair gel"
+    },
+    {
+      "id": 5284,
+      "name": "Hair serum"
+    },
+    {
+      "id": 5295,
+      "name": "Hand sanitizer"
+    },
+    {
+      "id": 5282,
+      "name": "Handwash"
+    },
+    {
+      "id": 5563,
+      "name": "Horlicks-style malt drink"
+    },
+    {
+      "id": 5147,
+      "name": "Horse gram"
+    },
+    {
+      "id": 5478,
+      "name": "Hot dog buns"
+    },
+    {
+      "id": 5586,
+      "name": "Iced tea mix"
+    },
+    {
+      "id": 5547,
+      "name": "Idiyappam flour"
+    },
+    {
+      "id": 5337,
+      "name": "Idli rice"
+    },
+    {
+      "id": 5267,
+      "name": "Instant dosa mix"
+    },
+    {
+      "id": 5266,
+      "name": "Instant idli mix"
+    },
+    {
+      "id": 5585,
+      "name": "Instant lemonade mix"
+    },
+    {
+      "id": 5273,
+      "name": "Instant rasam mix"
+    },
+    {
+      "id": 5223,
+      "name": "Jackfruit"
+    },
+    {
+      "id": 5584,
+      "name": "Jelly drink mix"
+    },
+    {
+      "id": 5350,
+      "name": "Jowar flour"
+    },
+    {
+      "id": 5405,
+      "name": "Kashmiri chilli powder"
+    },
+    {
+      "id": 5481,
+      "name": "Khari biscuits"
+    },
+    {
+      "id": 5617,
+      "name": "Kitchen degreaser"
+    },
+    {
+      "id": 5616,
+      "name": "Kitchen tissue rolls"
+    },
+    {
+      "id": 5602,
+      "name": "Laundry detergent powder"
+    },
+    {
+      "id": 5566,
+      "name": "Lemon juice concentrate"
+    },
+    {
+      "id": 5603,
+      "name": "Liquid detergent"
+    },
+    {
+      "id": 5559,
+      "name": "Malted health drink"
+    },
+    {
+      "id": 5307,
+      "name": "Mayonnaise"
+    },
+    {
+      "id": 5331,
+      "name": "Mixed fruit jam"
+    },
+    {
+      "id": 5162,
+      "name": "Mixed pulses"
+    },
+    {
+      "id": 5314,
+      "name": "Mixed vegetable pickle"
+    },
+    {
+      "id": 5536,
+      "name": "Mixture"
+    },
+    {
+      "id": 5289,
+      "name": "Moisturizer"
+    },
+    {
+      "id": 5614,
+      "name": "Mops"
+    },
+    {
+      "id": 5286,
+      "name": "Mouthwash"
+    },
+    {
+      "id": 5347,
+      "name": "Multigrain atta"
+    },
+    {
+      "id": 5582,
+      "name": "Nannari syrup"
+    },
+    {
+      "id": 5281,
+      "name": "Oatmeal"
+    },
+    {
+      "id": 5361,
+      "name": "Oats"
+    },
+    {
+      "id": 5400,
+      "name": "Palmolein oil"
+    },
+    {
+      "id": 5293,
+      "name": "Pantyliners"
+    },
+    {
+      "id": 5622,
+      "name": "Paper napkins"
+    },
+    {
+      "id": 5188,
+      "name": "Paruppu podi"
+    },
+    {
+      "id": 5440,
+      "name": "Pasta sauce"
+    },
+    {
+      "id": 5392,
+      "name": "Peanut dal"
+    },
+    {
+      "id": 5242,
+      "name": "Peanuts"
+    },
+    {
+      "id": 5013,
+      "name": "Penne Pasta"
+    },
+    {
+      "id": 5292,
+      "name": "Perfume"
+    },
+    {
+      "id": 5370,
+      "name": "Proso millet"
+    },
+    {
+      "id": 5540,
+      "name": "Ready-to-eat poha"
+    },
+    {
+      "id": 5265,
+      "name": "Ready-to-eat upma"
+    },
+    {
+      "id": 5164,
+      "name": "Roasted moong"
+    },
+    {
+      "id": 5165,
+      "name": "Roasted soy nuts"
+    },
+    {
+      "id": 5562,
+      "name": "Rose milk mix"
+    },
+    {
+      "id": 5180,
+      "name": "Sambar powder"
+    },
+    {
+      "id": 5486,
+      "name": "Sandwich bread rolls"
+    },
+    {
+      "id": 5600,
+      "name": "Sanitary pads"
+    },
+    {
+      "id": 5306,
+      "name": "Schezwan sauce"
+    },
+    {
+      "id": 5324,
+      "name": "Sesame chikki"
+    },
+    {
+      "id": 5583,
+      "name": "Sharbat syrup"
+    },
+    {
+      "id": 5305,
+      "name": "Soy sauce"
+    },
+    {
+      "id": 5138,
+      "name": "Split green gram"
+    },
+    {
+      "id": 5377,
+      "name": "Split urad dal"
+    },
+    {
+      "id": 5161,
+      "name": "Sprouting horse gram"
+    },
+    {
+      "id": 5176,
+      "name": "Star anise"
+    },
+    {
+      "id": 5619,
+      "name": "Steel scrubber"
+    },
+    {
+      "id": 5393,
+      "name": "Sunflower oil"
+    },
+    {
+      "id": 5565,
+      "name": "Sweet corn soup mix"
+    },
+    {
+      "id": 5182,
+      "name": "Tamarind"
+    },
+    {
+      "id": 5549,
+      "name": "Tamarind rice mix"
+    },
+    {
+      "id": 5608,
+      "name": "Toilet cleaner"
+    },
+    {
+      "id": 5564,
+      "name": "Tomato soup mix"
+    },
+    {
+      "id": 5199,
+      "name": "Tortilla wraps"
+    },
+    {
+      "id": 5304,
+      "name": "Vinegar"
+    },
+    {
+      "id": 5299,
+      "name": "White sugar"
+    },
+    {
+      "id": 5140,
+      "name": "Whole masoor"
+    },
+    {
+      "id": 5168,
+      "name": "Whole pigeon peas"
+    },
+    {
+      "id": 5384,
+      "name": "Whole soybeans"
+    },
+    {
+      "id": 5378,
+      "name": "Whole urad dal"
+    },
+    {
+      "id": 5346,
+      "name": "Whole wheat atta"
+    },
+    {
+      "id": 5311,
+      "name": "Worcestershire sauce"
+    }
+  ],
+  "duplicateByteIdenticalImageGroups": [],
+  "imageProductRelevance": "Not independently verified: the prior matching report and source URLs were absent from the workspace. Review the contact sheet for semantic matches."
+}

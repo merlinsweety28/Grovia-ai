@@ -62,7 +62,7 @@ export function getFallbackProductImage(product) {
 
 export function getProductImage(product) {
   const custom = String(product?.image_url || "").trim();
-  if (custom && /^https?:\/\//i.test(custom)) {
+  if (custom && /^(https?:\/\/|\/)/i.test(custom)) {
     return custom;
   }
   return buildProductPlaceholder(product);
