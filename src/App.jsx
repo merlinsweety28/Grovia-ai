@@ -139,6 +139,64 @@ function BrandMark() {
   );
 }
 
+function ChatProductStrip({ products, onNavigate }) {
+  const [visibleCount, setVisibleCount] = useState(5);
+  const total = products.length;
+  const shown = Math.min(visibleCount, total);
+
+  return (
+    <div className="chat-prod-section">
+      <div className="chat-prod-strip">
+        {products.slice(0, visibleCount).map((p) => {
+          const pricing = getProductPricing(p);
+          return (
+            <button
+              key={p.id}
+              type="button"
+              className="chat-prod-chip"
+              onClick={() => onNavigate(pricing.hasDiscount ? "Deals" : "Products")}
+            >
+              <div className="chat-prod-thumb">
+                <ProductImage product={p} alt={p.name} />
+                {pricing.hasDiscount && (
+                  <span className="discount-badge discount-badge-xs">{formatDiscountLabel(pricing.discountPercentage)}</span>
+                )}
+              </div>
+              <b className="chat-prod-name">{p.name}</b>
+              <span className="price-inline">
+                <span className="md-price">{formatPrice(pricing.sellingPrice)}</span>
+                {pricing.hasDiscount && <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>}
+              </span>
+              <small>{p.brand ? `${p.brand} · ` : ""}{p.category} · {p.stock > 0 ? `${p.stock} left` : "Out"}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div className="chat-prod-controls" style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", fontSize: "12px" }}>
+        <span className="muted-sm">Showing {shown} of {total} {total === 1 ? "product" : "products"}</span>
+        {shown < total && (
+          <button
+            type="button"
+            className="catalog-btn-sm"
+            onClick={() => setVisibleCount((c) => Math.min(c + 5, total))}
+          >
+            View More
+          </button>
+        )}
+        {visibleCount > 5 && (
+          <button
+            type="button"
+            className="catalog-btn-sm"
+            onClick={() => setVisibleCount(5)}
+          >
+            Show Less
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [demoPayToken] = useState(() => {
     try {
@@ -874,32 +932,7 @@ function App() {
                 <>
                   {message.content ? <MarkdownView content={message.content} /> : <span className="typing-dots">Thinking…</span>}
                   {Array.isArray(message.metadata?.products) && message.metadata.products.length > 0 && (
-                    <div className="chat-prod-strip">
-                      {message.metadata.products.slice(0, 4).map((p) => {
-                        const pricing = getProductPricing(p);
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            className="chat-prod-chip"
-                            onClick={() => navigate(pricing.hasDiscount ? "Deals" : "Products")}
-                          >
-                            <div className="chat-prod-thumb">
-                              <ProductImage product={p} alt={p.name} />
-                              {pricing.hasDiscount && (
-                                <span className="discount-badge discount-badge-xs">{formatDiscountLabel(pricing.discountPercentage)}</span>
-                              )}
-                            </div>
-                            <b className="chat-prod-name">{p.name}</b>
-                            <span className="price-inline">
-                              <span className="md-price">{formatPrice(pricing.sellingPrice)}</span>
-                              {pricing.hasDiscount && <s className="strike-price">{formatPrice(pricing.originalPrice)}</s>}
-                            </span>
-                            <small>{p.category} · {p.stock > 0 ? `${p.stock} left` : "Out"}</small>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <ChatProductStrip products={message.metadata.products} onNavigate={navigate} />
                   )}
                   {message.metadata?.recipeIntent && Array.isArray(message.metadata?.products) && message.metadata.products.length > 0 && (
                     <div className="recipe-cart-action">
