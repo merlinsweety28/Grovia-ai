@@ -33,7 +33,7 @@ export const TOOL_DECLARATIONS = [
         type: "function",
         function: {
             name: "searchProducts",
-            description: "Search the live Neon PostgreSQL grocery catalog with fuzzy matching, regional synonyms, brand, price, and stock filtering.",
+            description: "Search live store products when the user asks what is sold, available, or priced. Use the product words only in query; put category, max price, stock, and discount constraints in their dedicated fields. Supports approximate spelling and regional synonyms. Do not use for general knowledge or greetings.",
             parameters: {
                 type: "object",
                 properties: {
@@ -51,8 +51,16 @@ export const TOOL_DECLARATIONS = [
     {
         type: "function",
         function: {
+            name: "listCategories",
+            description: "List all active grocery categories and their exact count of available products from the live Neon database.",
+            parameters: { type: "object", properties: {} },
+        },
+    },
+    {
+        type: "function",
+        function: {
             name: "searchProductsByCategory",
-            description: "Browse products in a specific grocery category (e.g., Grains, Dairy, Vegetables, Fruits, Snacks, Beverages, Household).",
+            description: "Browse available products in a specific grocery category (e.g., Bakery, Beverages, Cleaning & Laundry, Dairy, Fruits, Grains, Grains, Flours & Dals, Household, Oils, Spices & Masalas, Pantry, Personal Care & Toiletries, Snacks, Vegetables).",
             parameters: {
                 type: "object",
                 properties: {
@@ -83,7 +91,7 @@ export const TOOL_DECLARATIONS = [
         type: "function",
         function: {
             name: "compareProducts",
-            description: "Compare 2 or more products by price, discount, stock, and unit price (per kg/L when pack size is available).",
+            description: "Compare at least two live catalog products after identifying them by IDs or a query. Compare current price, discount, stock and package/unit value only when size information is available; do not treat different package sizes as equivalent.",
             parameters: {
                 type: "object",
                 properties: {
@@ -140,7 +148,7 @@ export const TOOL_DECLARATIONS = [
         type: "function",
         function: {
             name: "processShoppingList",
-            description: "Parse and search a shopping list of any length (even 50-100+ items) against the live database, returning exact matches, alternatives, unavailable items, and estimated total.",
+            description: "Use for a multi-item grocery list. Pass the entire original list, including quantities and units, unchanged in itemsText. Returns exact matches, alternatives, unavailable items, and a catalog estimate; do not say unmatched items were added.",
             parameters: {
                 type: "object",
                 properties: {
@@ -179,7 +187,7 @@ export const TOOL_DECLARATIONS = [
         type: "function",
         function: {
             name: "addToCart",
-            description: "Add one or multiple products to the user's persistent database shopping cart.",
+            description: "Add explicitly requested products to the signed-in user's cart after searching/identifying them. Use exact live product IDs and requested positive integer quantities. The result reports added and failed items plus the verified cart; never claim failed additions succeeded.",
             parameters: {
                 type: "object",
                 properties: {
@@ -420,6 +428,20 @@ export async function executeToolCall(name, args = {}, context = {}) {
     };
 
     switch (name) {
+        case "listCategories": {
+            const r = await pool.query(
+                `SELECT category, COUNT(*)::int AS count
+                 FROM products
+                 WHERE is_available = TRUE AND category IS NOT NULL AND TRIM(category) <> ''
+                 GROUP BY category
+                 ORDER BY category ASC`
+            );
+            return {
+                totalProducts: r.rows.reduce((sum, row) => sum + Number(row.count), 0),
+                categories: r.rows,
+            };
+        }
+
         case "searchProducts": {
             const products = await searchProductsIntelligent(args.query, {
                 category: args.category,
@@ -452,7 +474,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                             ${SQL_ORIGINAL_PRICE}::numeric(10,2) AS original_price,
                             ${SQL_DISCOUNT_PERCENT}::numeric(5,2) AS discount_percentage,
                             ${SQL_IS_DISCOUNTED} AS is_discounted
-                     FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = $1`,
+                     FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = $1 AND p.is_available = TRUE`,
                     [args.productId]
                 );
                 product = r.rows[0] || null;
@@ -473,7 +495,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                             ${SQL_SELLING_PRICE}::numeric(10,2) AS price,
                             ${SQL_ORIGINAL_PRICE}::numeric(10,2) AS original_price,
                             ${SQL_DISCOUNT_PERCENT}::numeric(5,2) AS discount_percentage
-                     FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = ANY($1::int[])`,
+                     FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = ANY($1::int[]) AND p.is_available = TRUE`,
                     [args.productIds]
                 );
                 products = r.rows;
@@ -501,7 +523,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
         case "checkStock": {
             const results = [];
             if (Array.isArray(args.productIds) && args.productIds.length > 0) {
-                const r = await pool.query("SELECT id, name, stock FROM products WHERE id = ANY($1::int[])", [args.productIds]);
+                const r = await pool.query("SELECT id, name, stock FROM products WHERE id = ANY($1::int[]) AND is_available = TRUE", [args.productIds]);
                 for (const row of r.rows) results.push({ ...row, in_stock: Number(row.stock) > 0 });
             }
             if (Array.isArray(args.productNames)) {
@@ -517,7 +539,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
         case "findDiscounts": {
             const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 40);
             const params = [];
-            let where = `WHERE ${SQL_IS_DISCOUNTED} AND p.stock > 0`;
+            let where = `WHERE p.is_available = TRUE AND ${SQL_IS_DISCOUNTED} AND p.stock > 0`;
             if (args.category) {
                 params.push(`%${String(args.category).toLowerCase()}%`);
                 where += ` AND LOWER(p.category) LIKE $${params.length}`;
@@ -547,7 +569,11 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 in_stock: true,
             }));
             trackProducts(deals);
-            return { count: deals.length, deals };
+            return {
+                count: deals.length,
+                deals,
+                ...(deals.length === 0 ? { message: "There are currently no active discounts on available products." } : {}),
+            };
         }
 
         case "calculateDiscount": {
@@ -557,7 +583,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 `SELECT p.id, p.name, ${SQL_SELLING_PRICE}::numeric(10,2) AS price,
                         ${SQL_ORIGINAL_PRICE}::numeric(10,2) AS original_price,
                         ${SQL_DISCOUNT_PERCENT}::numeric(5,2) AS discount_percentage
-                 FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = ANY($1::int[])`,
+                 FROM products p ${ACTIVE_DEAL_JOIN} WHERE p.id = ANY($1::int[]) AND p.is_available = TRUE`,
                 [ids]
             );
             let totalSavings = 0;
@@ -620,7 +646,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 let product = null;
                 if (item.productId) {
                     const r = await pool.query(
-                        `SELECT p.id, p.name, p.stock, COALESCE(m.is_available, TRUE) AS is_available
+                        `SELECT p.id, p.name, p.stock, (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
                          FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.id = $1`,
                         [item.productId]
                     );
@@ -629,7 +655,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                     const found = await searchProductsIntelligent(item.productName, { inStockOnly: true, limit: 1 });
                     if (found[0]) {
                         const r = await pool.query(
-                            `SELECT p.id, p.name, p.stock, COALESCE(m.is_available, TRUE) AS is_available
+                            `SELECT p.id, p.name, p.stock, (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
                              FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.id = $1`,
                             [found[0].id]
                         );
@@ -714,7 +740,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 await pool.query("DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2", [userId, targetProductId]);
             } else {
                 const product = await pool.query(
-                    `SELECT p.stock, COALESCE(m.is_available, TRUE) AS is_available
+                    `SELECT p.stock, (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
                      FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.id = $1`,
                     [targetProductId]
                 );
@@ -741,24 +767,28 @@ export async function executeToolCall(name, args = {}, context = {}) {
             if (!Number.isFinite(budget) || budget <= 0) return { error: "Valid budget amount is required." };
             if (args.useCurrentCart && userId) {
                 const cart = await fetchUserCart(userId);
+                const currentTotal = Number(cart.total ?? 0);
                 const suggestions = [];
-                for (const item of cart.items) {
+                for (const item of cart.items || []) {
+                    const unitPrice = Number(item.effective_price ?? item.price ?? 0);
+                    if (!Number.isFinite(unitPrice) || unitPrice <= 1) continue;
                     const alts = await searchProductsIntelligent(item.name.split(" ")[0], {
                         category: item.category,
-                        maxPrice: item.unit_price - 1,
+                        maxPrice: unitPrice - 1,
                         inStockOnly: true,
-                        limit: 3,
+                        limit: 4,
                     });
-                    if (alts.length > 0) {
+                    const cheaper = alts.find((alt) => Number(alt.id) !== Number(item.product_id));
+                    if (cheaper) {
                         suggestions.push({
                             currentItem: item.name,
-                            currentPrice: item.unit_price,
-                            cheaperAlternative: alts[0],
-                            potentialSavings: Number(((item.unit_price - alts[0].price) * item.quantity).toFixed(2)),
+                            currentPrice: unitPrice,
+                            cheaperAlternative: cheaper,
+                            potentialSavings: Number(((unitPrice - Number(cheaper.price)) * Number(item.quantity || 1)).toFixed(2)),
                         });
                     }
                 }
-                return { budget, currentTotal: cart.finalTotal, withinBudget: cart.finalTotal <= budget, suggestions };
+                return { budget, currentTotal, withinBudget: currentTotal <= budget, suggestions };
             }
             // Build a concrete one-unit essentials basket and never exceed the cap.
             const requestedCategories = Array.isArray(args.categories)
@@ -797,7 +827,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
         case "suggestAlternatives": {
             let base = null;
             if (args.productId) {
-                const r = await pool.query("SELECT * FROM products WHERE id = $1", [args.productId]);
+                const r = await pool.query("SELECT * FROM products WHERE id = $1 AND is_available = TRUE", [args.productId]);
                 base = r.rows[0];
             } else if (args.productName) {
                 const found = await searchProductsIntelligent(args.productName, { limit: 1 });
@@ -847,7 +877,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 pool.query("SELECT name, quantity FROM pantry_items WHERE user_id = $1 LIMIT 30", [userId]),
                 pool.query(
                     `SELECT m.id, m.name, m.price::numeric(10,2) AS price
-                     FROM wishlist_items w JOIN products m ON m.id = w.product_id WHERE w.user_id = $1 LIMIT 20`,
+                     FROM wishlist_items w JOIN products m ON m.id = w.product_id WHERE w.user_id = $1 AND m.is_available = TRUE LIMIT 20`,
                     [userId]
                 ),
             ]);
@@ -868,7 +898,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
             if (!userId) return { error: "Please sign in to checkout." };
             const cart = await fetchUserCart(userId);
             if (cart.items.length === 0) return { error: "Your cart is empty." };
-            const outOfStock = cart.items.filter((i) => !i.in_stock);
+            const outOfStock = (cart.items || []).filter((i) => !i.is_available || Number(i.stock || 0) < Number(i.quantity || 1));
             return {
                 ready: outOfStock.length === 0,
                 cart,
@@ -886,7 +916,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 await client.query("BEGIN");
                 const cartRes = await client.query(
                     `SELECT c.product_id, c.quantity, p.name, p.stock,
-                            COALESCE(m.is_available, TRUE) AS is_available,
+                            (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available,
                             ${SQL_SELLING_PRICE} AS effective_price,
                             ${SQL_ORIGINAL_PRICE} AS original_price
                      FROM cart_items c
@@ -947,7 +977,7 @@ export async function executeToolCall(name, args = {}, context = {}) {
                 }
                 await client.query("DELETE FROM cart_items WHERE user_id = $1", [userId]);
                 await client.query("COMMIT");
-                context.touchedCart = { items: [], itemCount: 0, subtotal: 0, totalSavings: 0, finalTotal: 0 };
+                context.touchedCart = { items: [], item_count: 0, subtotal: 0, discount_total: 0, total: 0 };
                 return {
                     success: true,
                     order,

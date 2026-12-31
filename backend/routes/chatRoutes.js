@@ -181,7 +181,10 @@ router.post("/chats/:id/messages", requireAuth, aiLimiter, async (req, res) => {
         sendEvent("status", { stage: "Understanding your request..." });
 
         const historyRes = await pool.query(
-            "SELECT sender, content FROM chat_messages WHERE conversation_id = $1 ORDER BY created_at ASC, id ASC LIMIT 20",
+            `SELECT sender, content FROM (
+                 SELECT sender, content, created_at, id FROM chat_messages
+                 WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT 20
+             ) recent_messages ORDER BY created_at ASC, id ASC`,
             [convId]
         );
 

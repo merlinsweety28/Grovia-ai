@@ -14,13 +14,13 @@ export const STORE_CATEGORIES = [
   },
   { key: "beverages_juices", label: "Beverages & Juices", sql: "p.category = 'Beverages'" },
   { key: "snacks_drinks", label: "Snacks & Drinks", sql: "p.category IN ('Snacks', 'Beverages')" },
-  { key: "pantry_grains", label: "Pantry & Grains", sql: "p.category = 'Grains'" },
+  { key: "pantry_grains", label: "Pantry & Grains", sql: "p.category IN ('Grains', 'Grains, Flours & Dals', 'Pantry')" },
   {
     key: "spices_masalas",
     label: "Spices & Masalas",
     sql: "(p.category ILIKE '%spice%' OR p.category ILIKE '%masala%' OR p.name ILIKE ANY (ARRAY['%spice%', '%masala%', '%turmeric%', '%pepper%', '%cumin%', '%coriander%', '%chilli%']))",
   },
-  { key: "household_care", label: "Household & Care", sql: "p.category = 'Household'" },
+  { key: "household_care", label: "Household & Care", sql: "p.category IN ('Household', 'Cleaning & Laundry', 'Personal Care & Toiletries')" },
   { key: "combo_meals", label: "Combo Meals", isComboLink: true, staticCount: 4 },
 ];
 

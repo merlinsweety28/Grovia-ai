@@ -20,7 +20,7 @@ router.get("/", async (req, res) => {
         const pageLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
         const offset = (currentPage - 1) * pageLimit;
 
-        const conditions = [];
+        const conditions = ["is_available = TRUE"];
         const values = [];
 
         if (search.trim()) {
@@ -96,7 +96,7 @@ router.get("/", async (req, res) => {
 router.get("/categories", async (req, res) => {
     try {
         const result = await pool.query(
-            "SELECT DISTINCT category FROM products WHERE category IS NOT NULL ORDER BY category"
+            "SELECT DISTINCT category FROM products WHERE is_available = TRUE AND category IS NOT NULL AND TRIM(category) <> '' ORDER BY category"
         );
 
         res.json({

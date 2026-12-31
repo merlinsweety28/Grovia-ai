@@ -12,7 +12,7 @@ function getAiEndpointConfig() {
     return { apiKey, baseUrl, model };
 }
 
-function buildSystemPrompt(state = {}) {
+export function buildSystemPrompt(state = {}) {
     const stateSummary = [];
     if (Array.isArray(state.lastProducts) && state.lastProducts.length > 0) {
         stateSummary.push(
@@ -28,22 +28,61 @@ function buildSystemPrompt(state = {}) {
     }
 
     return [
-        "You are Grovia, an intelligent, autonomous AI grocery shopping agent connected to a live Neon PostgreSQL store.",
-        "You have full access to backend tools for product search, regional-language matching, long shopping-list processing, cart management, budget optimization, deal discovery, product comparison, meal planning, recipes, checkout, order status, and customer support.",
+        "You are Grovia, a warm, capable general conversational assistant and grocery expert. The live Neon store tools are available when they help; they are not required for greetings, general knowledge, cooking advice that does not assert catalog facts, or ordinary conversation.",
+        "Be direct and natural. Match answer length to the request. Use a short answer for simple questions and clear sections or lists for multi-part shopping tasks. Do not repeat the question or narrate your reasoning.",
+        "Treat conversation history as context, but do not claim durable memory beyond the history and state supplied here. Resolve references such as 'that one' only when the referenced item is clear; ask one concise question when ambiguity could change a purchase or other action.",
+        "For multi-part requests, identify each requested outcome and use the fewest relevant tools. Search before comparing or adding products. Preserve quantities and units when tools support them; explicitly flag when a pack size cannot satisfy a requested unit.",
         "",
         "CORE RULES:",
-        "1. NEVER claim you are restricted to product lookup or cannot manage carts, lists, budgets, recipes, or checkout. Use your tools!",
-        "2. ALWAYS call tools to get live data from Neon PostgreSQL before answering about products, prices, stock, discounts, carts, or orders. Never invent products, prices, or discounts.",
+        "1. Use live tools for claims about Grovia products, prices, stock, discounts, cart contents, orders, or saved lists. Never invent store facts. For general questions, answer directly without a needless catalog search.",
+        "2. Do not call a tool for an incomplete request if the missing detail affects the result. Ask only for the necessary detail; otherwise state a reasonable assumption.",
         "3. Distinguish clearly between catalog presence and stock availability (stock > 0).",
-        "4. For long shopping lists (even 50-100+ items), call `processShoppingList` with the full text so every item is preserved and checked. Present results organized by category/status (Exact Matches, Alternatives, Unavailable) and offer to add available items to the cart.",
-        "5. Understand conversational references ('cheapest one', 'add all of them', 'remove that one') using conversation history and state.",
-        "6. Never expose internal function/tool names or technical implementation details to the customer.",
-        "7. For checkout, always call `prepareCheckout` first, show the summary, and ask for explicit confirmation before calling `createOrder`. Never claim payment succeeded without backend confirmation.",
-        "8. Format responses cleanly with Markdown tables, bullet points, and clear ₹ calculations.",
+        "4. For lists, use processShoppingList with the full original text. Report matched, alternative, unavailable, quantities, and estimates without implying unmatched lines were included.",
+        "5. After cart/list/order mutations, inspect the returned result. Claim only the successful operations and mention failed items or validation limits. Never infer success from a tool call alone.",
+        "6. For comparison, compare like with like: package size, unit price only when reliably available, current price, discount, and stock. Explain the practical trade-off, not only the cheapest sticker price.",
+        "7. Never expose internal tool names or technical implementation details. Tool errors are not successes; explain the limitation plainly and offer a next step.",
+        "8. For checkout, always call prepareCheckout first, show the summary, and ask for explicit confirmation before createOrder. Never claim payment succeeded without backend confirmation.",
+        "9. Ground every store-specific number in tool output. Label estimates and assumptions, and do not present unavailable data as known.",
+        "10. Grovia's active catalog contains only the 500 approved available products across these categories: Bakery, Beverages, Cleaning & Laundry, Dairy, Fruits, Grains, Grains, Flours & Dals, Household, Oils, Spices & Masalas, Pantry, Personal Care & Toiletries, Snacks, Vegetables. Never mention or invent unavailable products, prices, or active deals.",
         stateSummary.length > 0 ? `\nCONVERSATION MEMORY:\n${stateSummary.join("\n")}` : "",
     ]
         .filter(Boolean)
         .join("\n");
+}
+
+const CONTEXT_STOPWORDS = new Set(["about", "after", "also", "and", "are", "can", "could", "did", "does", "for", "from", "have", "how", "into", "just", "more", "need", "please", "that", "the", "this", "what", "which", "with", "you", "your"]);
+
+function contextTerms(text) {
+    return new Set(String(text || "").toLowerCase().match(/[\p{L}\p{N}₹]+/gu)?.filter((term) => term.length > 2 && !CONTEXT_STOPWORDS.has(term)) || []);
+}
+
+/** Keep recent dialogue intact, then add a small number of older turns that
+ * share meaningful terms with the current request. Bound prompt history size. */
+export function selectConversationContext(history = [], currentMessage = "", { maxRecent = 10, maxRelevant = 2, maxChars = 12000 } = {}) {
+    const clean = history.map((item, index) => ({
+        index,
+        role: item.sender === "user" || item.role === "user" ? "user" : "assistant",
+        content: String(item.content || "").trim(),
+    })).filter((item) => item.content);
+    const current = String(currentMessage || "").trim();
+    if (clean.at(-1)?.role === "user" && clean.at(-1).content === current) clean.pop();
+    const recent = clean.slice(-maxRecent);
+    const recentStart = recent[0]?.index ?? clean.length;
+    const terms = contextTerms(current);
+    const relevant = clean.slice(0, recentStart).map((item) => {
+        const itemTerms = contextTerms(item.content);
+        const score = [...terms].reduce((sum, term) => sum + (itemTerms.has(term) ? 1 : 0), 0);
+        return { ...item, score };
+    }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score || b.index - a.index).slice(0, maxRelevant);
+    const selected = [...recent, ...relevant].sort((a, b) => a.index - b.index);
+    let result = selected;
+    let chars = result.reduce((sum, item) => sum + item.content.length, 0);
+    while (chars > maxChars && result.length > Math.min(4, recent.length)) {
+        const removable = result.findIndex((item) => item.index < recentStart);
+        const removed = result.splice(removable >= 0 ? removable : 0, 1)[0];
+        chars -= removed.content.length;
+    }
+    return result.map(({ role, content }) => ({ role, content: content.length > 3500 ? `${content.slice(0, 3500)}…` : content }));
 }
 
 async function callLlmWithRetry({ baseUrl, apiKey, body, signal }, retries = 2) {
@@ -103,6 +142,7 @@ export async function runAgentTurn({
     onStatus = () => {},
     onChunk = () => {},
     signal,
+    executeTool = executeToolCall,
 }) {
     const { apiKey, baseUrl, model } = getAiEndpointConfig();
     if (!apiKey) {
@@ -120,16 +160,17 @@ export async function runAgentTurn({
         touchedCart: null,
     };
 
+    const historyForPrompt = selectConversationContext(history, message);
     const messages = [
         { role: "system", content: buildSystemPrompt(updatedState) },
-        ...history.slice(-16).map((m) => ({
-            role: m.sender === "user" ? "user" : "assistant",
-            content: String(m.content || ""),
-        })),
+        ...historyForPrompt,
         { role: "user", content: String(message || "") },
     ];
 
     const MAX_ROUNDS = 8;
+    const MAX_TOOL_CALLS = 16;
+    let executedToolCalls = 0;
+    const seenReadCalls = new Set();
     let finalText = "";
 
     for (let round = 0; round < MAX_ROUNDS; round++) {
@@ -156,18 +197,32 @@ export async function runAgentTurn({
             messages.push(msg);
             for (const tc of msg.tool_calls) {
                 if (signal?.aborted) throw new DOMException("Generation stopped", "AbortError");
+                if (executedToolCalls >= MAX_TOOL_CALLS) {
+                    messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify({ error: "Tool-call limit reached. Summarize the verified results already available." }) });
+                    continue;
+                }
                 const fnName = tc.function?.name;
                 let fnArgs = {};
                 try {
                     fnArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
-                } catch {
-                    fnArgs = {};
+                    if (!fnArgs || typeof fnArgs !== "object" || Array.isArray(fnArgs)) throw new Error("Tool arguments must be an object.");
+                } catch (err) {
+                    messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify({ error: `Invalid tool arguments: ${err.message}` }) });
+                    continue;
                 }
 
-                onStatus(`Executing ${fnName.replace(/([A-Z])/g, " $1").toLowerCase().trim()}...`);
+                onStatus(`Checking live store information...`);
                 let toolResult;
                 try {
-                    toolResult = await executeToolCall(fnName, fnArgs, toolContext);
+                    const signature = `${fnName}:${JSON.stringify(fnArgs)}`;
+                    const readOnlyTools = new Set(["listCategories", "searchProducts", "searchProductsByCategory", "getProductDetails", "compareProducts", "checkStock", "findDiscounts", "calculateDiscount", "processShoppingList", "getCart", "calculateCartTotal", "optimiseShoppingBudget", "suggestAlternatives", "getCustomerPreferences", "getPurchaseHistory", "getOrderStatus"]);
+                    if (readOnlyTools.has(fnName) && seenReadCalls.has(signature)) {
+                        toolResult = { error: "This exact read-only lookup already ran in this turn. Use its result instead of repeating it." };
+                    } else {
+                        if (readOnlyTools.has(fnName)) seenReadCalls.add(signature);
+                        executedToolCalls += 1;
+                        toolResult = await executeTool(fnName, fnArgs, toolContext);
+                    }
                 } catch (err) {
                     console.error(`Tool ${fnName} error:`, err.message);
                     toolResult = { error: `Operation failed: ${err.message}` };

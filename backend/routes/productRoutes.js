@@ -32,7 +32,7 @@ const PRODUCT_SELECT = `
         (ad.deal_id IS NOT NULL) AS has_active_deal,
         COALESCE(m.unit, 'piece') AS unit,
         m.image_url,
-        COALESCE(m.is_available, TRUE) AS is_available,
+        (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available,
         m.admin_rating_override,
         m.admin_rating_note,
         m.updated_at AS meta_updated_at,
@@ -65,7 +65,7 @@ router.get("/products", async (req, res) => {
         const minDiscount = req.query.minDiscount;
         const sort = String(req.query.sort || "id_asc");
 
-        const conditions = [];
+        const conditions = ["p.is_available = TRUE"];
         const values = [];
 
         if (discountedOnly) {
@@ -186,7 +186,7 @@ router.get("/deals", async (req, res) => {
         const minDiscount = req.query.minDiscount;
         const sort = String(req.query.sort || "discount_desc");
 
-        const conditions = ["ad.deal_id IS NOT NULL"];
+        const conditions = ["ad.deal_id IS NOT NULL", "p.is_available = TRUE"];
         const values = [];
 
         if (dealType && DEAL_TYPES.includes(dealType)) {
@@ -277,7 +277,9 @@ router.get("/categories", async (req, res) => {
         const result = await pool.query(
             `SELECT category, COUNT(*)::int AS count
              FROM products
-             WHERE category IS NOT NULL
+             WHERE is_available = TRUE
+               AND category IS NOT NULL
+               AND TRIM(category) <> ''
              GROUP BY category
              ORDER BY category ASC`
         );
@@ -301,7 +303,7 @@ router.get("/products/:id", async (req, res) => {
     try {
         const prodRes = await pool.query(
             `${PRODUCT_SELECT}
-             WHERE p.id = $1
+             WHERE p.id = $1 AND p.is_available = TRUE
              GROUP BY p.id, m.product_id, ad.deal_id, ad.deal_type, ad.deal_original_price, ad.deal_discount_percentage, ad.deal_discounted_price, ad.deal_start_date, ad.deal_expiry_date`,
             [id]
         );
@@ -362,10 +364,10 @@ router.post("/products", requireAdmin, async (req, res) => {
 
         await client.query("BEGIN");
         const insertProd = await client.query(
-            `INSERT INTO products (name, category, price, original_price, discount_percentage, stock, description, brand, expiry_date)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            `INSERT INTO products (name, category, price, original_price, discount_percentage, stock, description, brand, expiry_date, is_available)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
              RETURNING id`,
-            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null]
+            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null, isAvailable]
         );
         const newId = insertProd.rows[0].id;
 
@@ -424,7 +426,7 @@ router.put("/products/:id", requireAdmin, async (req, res) => {
 
         const unit = req.body?.unit ? String(req.body.unit).trim() : "piece";
         const imageUrl = req.body?.image_url ? String(req.body.image_url).trim() : null;
-        const isAvailable = req.body?.is_available !== undefined ? Boolean(req.body.is_available) : true;
+        const isAvailable = req.body?.is_available !== undefined ? Boolean(req.body.is_available) : Boolean(cur.is_available);
         const adminRatingOverride =
             req.body?.admin_rating_override !== undefined && req.body?.admin_rating_override !== "" && req.body?.admin_rating_override !== null
                 ? Number(req.body.admin_rating_override)
@@ -440,9 +442,9 @@ router.put("/products/:id", requireAdmin, async (req, res) => {
         await client.query("BEGIN");
         await client.query(
             `UPDATE products
-             SET name = $1, category = $2, price = $3, original_price = $4, discount_percentage = $5, stock = $6, description = $7, brand = $8, expiry_date = $9
-             WHERE id = $10`,
-            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null, id]
+             SET name = $1, category = $2, price = $3, original_price = $4, discount_percentage = $5, stock = $6, description = $7, brand = $8, expiry_date = $9, is_available = $10
+             WHERE id = $11`,
+            [name, category, pricing.price, pricing.original_price, pricing.discount_percentage, stock, description, brand, expiryDate || null, isAvailable, id]
         );
 
         await client.query(
@@ -489,6 +491,7 @@ router.patch("/products/:id/status", requireAdmin, async (req, res) => {
             return res.status(404).json({ success: false, message: "Product not found" });
         }
         const isAvailable = Boolean(req.body?.is_available);
+        await pool.query("UPDATE products SET is_available = $1 WHERE id = $2", [isAvailable, id]);
         await pool.query(
             `INSERT INTO product_meta (product_id, is_available, updated_by, updated_at)
              VALUES ($1, $2, $3, NOW())
@@ -537,7 +540,7 @@ router.post("/products/:id/reviews", requireAuth, async (req, res) => {
     if (req.user.role !== "customer") return res.status(403).json({ success: false, message: "Only customers can submit product reviews" });
 
     try {
-        const exists = await pool.query("SELECT id FROM products WHERE id = $1", [productId]);
+        const exists = await pool.query("SELECT id FROM products WHERE id = $1 AND is_available = TRUE", [productId]);
         if (exists.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Product not found" });
         }
@@ -576,16 +579,17 @@ router.get("/admin/dashboard", requireAdmin, async (req, res) => {
     try {
         const [prodCount, catCount, custCount, orderCount, lowStockCount, discountedCount, recentUpdates, recentOrders, lowStockList, salesSummary, bestSelling] =
             await Promise.all([
-                pool.query("SELECT COUNT(*)::int AS total FROM products"),
-                pool.query("SELECT COUNT(DISTINCT category)::int AS total FROM products WHERE category IS NOT NULL"),
+                pool.query("SELECT COUNT(*)::int AS total FROM products WHERE is_available = TRUE"),
+                pool.query("SELECT COUNT(DISTINCT category)::int AS total FROM products WHERE is_available = TRUE AND category IS NOT NULL AND TRIM(category) <> ''"),
                 pool.query("SELECT COUNT(*)::int AS total FROM app_users WHERE role = 'customer'"),
                 pool.query("SELECT COUNT(*)::int AS total FROM orders"),
-                pool.query("SELECT COUNT(*)::int AS total FROM products WHERE COALESCE(stock, 0) <= 10"),
-                pool.query(`SELECT COUNT(DISTINCT product_id)::int AS total FROM product_deals WHERE is_active = TRUE AND start_date <= NOW() AND expiry_date > NOW()`),
+                pool.query("SELECT COUNT(*)::int AS total FROM products WHERE is_available = TRUE AND COALESCE(stock, 0) <= 10"),
+                pool.query(`SELECT COUNT(DISTINCT d.product_id)::int AS total FROM product_deals d JOIN products p ON p.id = d.product_id WHERE p.is_available = TRUE AND d.is_active = TRUE AND d.start_date <= NOW() AND d.expiry_date > NOW()`),
                 pool.query(
                     `SELECT p.id, p.name, p.category, p.price, p.original_price, COALESCE(p.discount_percentage, 0) AS discount_percentage, p.stock, m.updated_at
                      FROM product_meta m
                      JOIN products p ON p.id = m.product_id
+                     WHERE p.is_available = TRUE
                      ORDER BY m.updated_at DESC
                      LIMIT 6`
                 ),
@@ -599,7 +603,7 @@ router.get("/admin/dashboard", requireAdmin, async (req, res) => {
                 pool.query(
                     `SELECT id, name, category, price, stock
                      FROM products
-                     WHERE COALESCE(stock, 0) <= 10
+                     WHERE is_available = TRUE AND COALESCE(stock, 0) <= 10
                      ORDER BY COALESCE(stock, 0) ASC, id ASC
                      LIMIT 8`
                 ),

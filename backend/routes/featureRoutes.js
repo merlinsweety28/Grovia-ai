@@ -86,13 +86,13 @@ router.post("/shopping-lists/:id/items", requireAuth, async (req, res) => {
         let resolvedPrice = estimatedPrice;
         if (resolvedPrice === null && productId) {
             const pRes = await pool.query(
-                "SELECT COALESCE(m.discounted_price, p.price) AS price FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.id = $1",
+                "SELECT COALESCE(m.discounted_price, p.price) AS price FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.id = $1 AND p.is_available = TRUE",
                 [productId]
             );
             if (pRes.rows[0]) resolvedPrice = Number(pRes.rows[0].price);
         } else if (resolvedPrice === null) {
             const matchRes = await pool.query(
-                "SELECT COALESCE(m.discounted_price, p.price) AS price FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.name ILIKE $1 ORDER BY p.price ASC LIMIT 1",
+                "SELECT COALESCE(m.discounted_price, p.price) AS price FROM products p LEFT JOIN product_meta m ON m.product_id = p.id WHERE p.is_available = TRUE AND p.name ILIKE $1 ORDER BY p.price ASC LIMIT 1",
                 [`%${name}%`]
             );
             if (matchRes.rows[0]) resolvedPrice = Number(matchRes.rows[0].price);
@@ -217,7 +217,8 @@ router.get("/budget", requireAuth, async (req, res) => {
                     m.discounted_price, COALESCE(m.unit, 'piece') AS unit, m.image_url
              FROM products p
              LEFT JOIN product_meta m ON m.product_id = p.id
-             WHERE COALESCE(m.is_available, TRUE) = TRUE
+             WHERE p.is_available = TRUE
+               AND COALESCE(m.is_available, TRUE) = TRUE
                AND COALESCE(p.stock, 0) > 0
                AND COALESCE(m.discounted_price, p.price) <= $1
              ORDER BY COALESCE(m.discounted_price, p.price) ASC, p.id ASC
@@ -282,7 +283,7 @@ router.post("/budget/add-suggestions", requireAuth, async (req, res) => {
         const budgetCap = Math.max(0, monthlyBudget - committed);
         const rows = await client.query(
             `SELECT p.id, p.stock, COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS price,
-                    COALESCE(m.is_available, TRUE) AS is_available
+                    (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
              FROM products p ${ACTIVE_DEAL_JOIN} LEFT JOIN product_meta m ON m.product_id = p.id
              WHERE p.id = ANY($1::int[]) FOR UPDATE OF p`, [itemIds]
         );

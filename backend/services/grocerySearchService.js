@@ -86,6 +86,17 @@ const GROCERY_SYNONYMS = new Map([
     ["thean", "honey"],
     ["shahad", "honey"],
     ["chai", "tea"],
+    ["atta", "wheat flour"],
+    ["chawal", "rice"],
+    ["sooji", "rava"],
+    ["suji", "rava"],
+    ["tel", "oil"],
+    ["elaichi", "cardamom"],
+    ["laung", "cloves"],
+    ["dalchini", "cinnamon"],
+    ["saunf", "fennel"],
+    ["ajwain", "carom seeds"],
+    ["til", "sesame"],
 ]);
 
 const COMMON_LIST_ITEM_STARTS = new Set([
@@ -163,7 +174,7 @@ export async function searchProductsIntelligent(query, options = {}) {
     const { normalized } = normalizeGroceryQuery(query);
     const safeLimit = Math.min(Math.max(Number(limit) || 15, 1), 50);
 
-    const conditions = [];
+    const conditions = ["p.is_available = TRUE"];
     const params = [];
     let idx = 1;
 
@@ -197,7 +208,7 @@ export async function searchProductsIntelligent(query, options = {}) {
         conditions.push(`${SELLING_PRICE_EXPR} >= $${idx++}`);
     }
     if (inStockOnly) {
-        conditions.push(`stock > 0`);
+        conditions.push(`COALESCE(p.stock, 0) > 0`);
     }
     if (onlyDiscounted) {
         conditions.push(IS_DISCOUNTED_EXPR);

@@ -36,12 +36,12 @@ async function findMatchingProducts(query) {
     `SELECT p.id, p.name, p.category, p.brand, p.stock,
             COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
             COALESCE(m.unit, 'piece') AS unit,
-            COALESCE(m.is_available, TRUE) AS is_available,
+            (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available,
             m.image_url
      FROM products p
      ${ACTIVE_DEAL_JOIN}
      LEFT JOIN product_meta m ON m.product_id = p.id
-     WHERE LOWER(TRIM(p.name)) = LOWER($1)
+     WHERE p.is_available = TRUE AND LOWER(TRIM(p.name)) = LOWER($1)
      LIMIT 1`,
     [clean]
   );
@@ -53,14 +53,14 @@ async function findMatchingProducts(query) {
     `SELECT p.id, p.name, p.category, p.brand, p.stock,
             COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
             COALESCE(m.unit, 'piece') AS unit,
-            COALESCE(m.is_available, TRUE) AS is_available,
+            (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available,
             m.image_url
      FROM products p
      ${ACTIVE_DEAL_JOIN}
      LEFT JOIN product_meta m ON m.product_id = p.id
-     WHERE p.name ILIKE $1
+     WHERE p.is_available = TRUE AND p.name ILIKE $1
      ORDER BY
-       CASE WHEN p.stock > 0 AND COALESCE(m.is_available, TRUE) = TRUE THEN 0 ELSE 1 END,
+       CASE WHEN p.stock > 0 AND p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE THEN 0 ELSE 1 END,
        LENGTH(p.name) ASC,
        p.id ASC
      LIMIT 6`,
@@ -271,9 +271,9 @@ export async function handleAiCartOrComboIntent(userId, rawMessage) {
       const prodRes = await pool.query(
         `SELECT p.id, p.name, p.category, p.stock,
                 COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
-                COALESCE(m.is_available, TRUE) AS is_available, m.image_url
+                (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available, m.image_url
          FROM products p ${ACTIVE_DEAL_JOIN} LEFT JOIN product_meta m ON m.product_id = p.id
-         WHERE p.id = $1`,
+         WHERE p.id = $1 AND p.is_available = TRUE`,
         [productId]
       );
       if (prodRes.rows.length === 0) {

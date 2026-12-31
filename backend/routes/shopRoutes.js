@@ -20,7 +20,7 @@ export async function getCartSummary(userId) {
                 CASE WHEN c.promotion_code IS NOT NULL AND c.promotion_expires_at > NOW() THEN c.promotion_code ELSE NULL END AS promotion_code,
                 p.stock, p.brand,
                 COALESCE(m.unit, 'piece') AS unit, m.image_url,
-                COALESCE(m.is_available, TRUE) AS is_available
+                (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
          FROM cart_items c
          JOIN products p ON p.id = c.product_id
          ${ACTIVE_DEAL_JOIN}
@@ -85,7 +85,7 @@ router.get("/wishlist", requireAuth, async (req, res) => {
              FROM wishlist_items w JOIN products p ON p.id = w.product_id
              ${ACTIVE_DEAL_JOIN}
              LEFT JOIN product_meta m ON m.product_id = p.id
-             WHERE w.user_id = $1 AND COALESCE(m.is_available, TRUE) = TRUE
+             WHERE w.user_id = $1 AND p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE
              ORDER BY w.created_at DESC`, [req.user.id]
         );
         return res.json({ success: true, products: result.rows });
@@ -101,11 +101,11 @@ router.post("/wishlist/:productId", requireAuth, async (req, res) => {
     try {
         const result = await pool.query(
             `INSERT INTO wishlist_items (user_id, product_id) SELECT $1, p.id FROM products p
-             WHERE p.id = $2 AND COALESCE((SELECT is_available FROM product_meta WHERE product_id = p.id), TRUE)
+             WHERE p.id = $2 AND p.is_available = TRUE AND COALESCE((SELECT is_available FROM product_meta WHERE product_id = p.id), TRUE)
              ON CONFLICT (user_id, product_id) DO NOTHING RETURNING product_id`, [req.user.id, productId]
         );
         if (result.rowCount === 0) {
-            const exists = await pool.query("SELECT id FROM products WHERE id = $1", [productId]);
+            const exists = await pool.query("SELECT id FROM products WHERE id = $1 AND is_available = TRUE", [productId]);
             if (!exists.rowCount) return res.status(404).json({ success: false, message: "Product not found" });
         }
         return res.status(201).json({ success: true, product_id: productId });
@@ -135,7 +135,7 @@ router.post("/orders/:id/reorder", requireAuth, async (req, res) => {
         const order = await client.query("SELECT id FROM orders WHERE id = $1 AND user_id = $2", [orderId, req.user.id]);
         if (!order.rowCount) { await client.query("ROLLBACK"); return res.status(404).json({ success: false, message: "Order not found" }); }
         const items = await client.query(
-            `SELECT oi.product_id, oi.quantity, p.stock, COALESCE(m.is_available, TRUE) AS is_available
+            `SELECT oi.product_id, oi.quantity, p.stock, (COALESCE(p.is_available, FALSE) = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
              FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
              LEFT JOIN product_meta m ON m.product_id = p.id WHERE oi.order_id = $1`, [orderId]
         );
@@ -184,10 +184,10 @@ router.post("/cart", requireAuth, async (req, res) => {
     }
     try {
         const prodRes = await pool.query(
-            `SELECT p.id, p.stock, COALESCE(m.is_available, TRUE) AS is_available
+            `SELECT p.id, p.stock, (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
              FROM products p
              LEFT JOIN product_meta m ON m.product_id = p.id
-             WHERE p.id = $1`,
+             WHERE p.id = $1 AND p.is_available = TRUE`,
             [productId]
         );
         if (prodRes.rows.length === 0) {
@@ -244,7 +244,7 @@ router.patch("/cart/:productId", requireAuth, async (req, res) => {
         if (!Number.isInteger(quantity) || quantity <= 0) {
             await pool.query("DELETE FROM cart_items WHERE user_id = $1 AND product_id = $2", [req.user.id, productId]);
         } else {
-            const prodRes = await pool.query("SELECT stock FROM products WHERE id = $1", [productId]);
+            const prodRes = await pool.query("SELECT stock FROM products WHERE id = $1 AND is_available = TRUE", [productId]);
             if (prodRes.rows.length === 0) {
                 return res.status(404).json({ success: false, message: "Product not found" });
             }
@@ -302,7 +302,7 @@ router.post("/orders", requireAuth, async (req, res) => {
                     COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
                     CASE WHEN ad.deal_id IS NOT NULL THEN ad.deal_original_price ELSE NULL END AS deal_original_price,
                     p.stock,
-                    COALESCE(m.is_available, TRUE) AS is_available
+                    (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
              FROM cart_items c
              JOIN products p ON p.id = c.product_id
              ${ACTIVE_DEAL_JOIN}

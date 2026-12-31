@@ -30,6 +30,15 @@ export async function fetchCombosWithDetails({ includeInactive = false, slugOrId
   if (combosRes.rows.length === 0) return [];
 
   const comboIds = combosRes.rows.map((c) => c.id);
+  const totalCountRes = await pool.query(
+    `SELECT ci.combo_id, COUNT(*)::int AS total_items
+     FROM combo_items ci
+     WHERE ci.combo_id = ANY($1::int[])
+     GROUP BY ci.combo_id`,
+    [comboIds]
+  );
+  const totalItemsByCombo = new Map(totalCountRes.rows.map((r) => [r.combo_id, r.total_items]));
+
   const itemsRes = await pool.query(
     `SELECT
        ci.id,
@@ -42,13 +51,13 @@ export async function fetchCombosWithDetails({ includeInactive = false, slugOrId
        p.brand,
        p.stock,
        COALESCE(ad.deal_discounted_price, COALESCE(p.original_price, p.price)) AS effective_price,
-       COALESCE(m.is_available, TRUE) AS is_available,
+       (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available,
        m.image_url
      FROM combo_items ci
      JOIN products p ON p.id = ci.product_id
      ${ACTIVE_DEAL_JOIN}
      LEFT JOIN product_meta m ON m.product_id = p.id
-     WHERE ci.combo_id = ANY($1::int[])
+     WHERE ci.combo_id = ANY($1::int[]) AND p.is_available = TRUE
      ORDER BY ci.id ASC`,
     [comboIds]
   );
@@ -74,6 +83,8 @@ export async function fetchCombosWithDetails({ includeInactive = false, slugOrId
 
   return combosRes.rows.map((c) => {
     const items = byCombo.get(c.id) || [];
+    const totalExpectedItems = totalItemsByCombo.get(c.id) || 0;
+    const missingApprovedItems = totalExpectedItems > items.length;
     const originalTotal = Number(items.reduce((sum, it) => sum + it.line_total, 0).toFixed(2));
     const discountPct = Number(c.discount_percentage || 0);
     const comboTotal = Number((originalTotal * (1 - discountPct / 100)).toFixed(2));
@@ -91,7 +102,7 @@ export async function fetchCombosWithDetails({ includeInactive = false, slugOrId
       original_total: originalTotal,
       combo_total: comboTotal,
       savings,
-      is_available: items.length > 0 && unavailableItems.length === 0,
+      is_available: items.length > 0 && !missingApprovedItems && unavailableItems.length === 0,
       unavailable_items: unavailableItems.map((it) => it.name),
       items,
       updated_at: c.updated_at,
@@ -117,10 +128,10 @@ export async function addComboToUserCart(userId, comboId) {
     await client.query("BEGIN");
     for (const item of combo.items) {
       const stockRes = await client.query(
-        `SELECT p.stock, COALESCE(m.is_available, TRUE) AS is_available
+        `SELECT p.stock, (p.is_available = TRUE AND COALESCE(m.is_available, TRUE) = TRUE) AS is_available
          FROM products p
          LEFT JOIN product_meta m ON m.product_id = p.id
-         WHERE p.id = $1 FOR UPDATE OF p`,
+         WHERE p.id = $1 AND p.is_available = TRUE FOR UPDATE OF p`,
         [item.product_id]
       );
       if (stockRes.rows.length === 0 || !stockRes.rows[0].is_available) {

@@ -72,7 +72,7 @@ router.get("/store-categories", async (req, res) => {
       (c) => `COUNT(*) FILTER (WHERE ${c.sql})::int AS "${c.key}"`
     );
     const result = await pool.query(
-      `SELECT ${sqlParts.join(", ")} FROM products p`
+      `SELECT ${sqlParts.join(", ")} FROM products p WHERE p.is_available = TRUE`
     );
     const row = result.rows[0] || {};
     const categories = STORE_CATEGORIES.map((c) => ({
@@ -148,7 +148,7 @@ router.post("/admin/deals", requireAdmin, async (req, res) => {
     }
 
     const prodRes = await pool.query(
-      "SELECT id, name, COALESCE(original_price, price) AS base_original_price FROM products WHERE id = $1",
+      "SELECT id, name, COALESCE(original_price, price) AS base_original_price FROM products WHERE id = $1 AND is_available = TRUE",
       [productId]
     );
     if (prodRes.rows.length === 0) {

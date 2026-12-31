@@ -9,7 +9,8 @@
     "migrate": "node backend/migrate.js",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test backend/tests/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -1,0 +1,501 @@
+sequence,source_number,product_name,category,source,duplicate_name
+1,1,"Ponni rice","Rice, grains and cereals",uploaded master,no
+2,2,"Idli rice","Rice, grains and cereals",uploaded master,no
+3,3,"Dosa rice","Rice, grains and cereals",uploaded master,no
+4,4,"Sona Masoori rice","Rice, grains and cereals",uploaded master,no
+5,5,"Basmati rice","Rice, grains and cereals",uploaded master,no
+6,6,"Brown rice","Rice, grains and cereals",uploaded master,no
+7,7,"Kerala Matta rice","Rice, grains and cereals",uploaded master,no
+8,8,"Seeraga Samba rice","Rice, grains and cereals",uploaded master,no
+9,9,"Red rice","Rice, grains and cereals",uploaded master,no
+10,10,"Black rice","Rice, grains and cereals",uploaded master,no
+11,11,"Wheat","Rice, grains and cereals",uploaded master,no
+12,12,"Whole wheat atta","Rice, grains and cereals",uploaded master,no
+13,13,"Multigrain atta","Rice, grains and cereals",uploaded master,no
+14,14,"Maida","Rice, grains and cereals",uploaded master,no
+15,15,"Rice flour","Rice, grains and cereals",uploaded master,no
+16,16,"Ragi flour","Rice, grains and cereals",uploaded master,no
+17,17,"Jowar flour","Rice, grains and cereals",uploaded master,no
+18,18,"Bajra flour","Rice, grains and cereals",uploaded master,no
+19,19,"Corn flour","Rice, grains and cereals",uploaded master,no
+20,20,"Gram flour (Besan)","Rice, grains and cereals",uploaded master,no
+21,21,"Semolina (Rava)","Rice, grains and cereals",uploaded master,no
+22,22,"Bombay rava","Rice, grains and cereals",uploaded master,no
+23,23,"Wheat rava","Rice, grains and cereals",uploaded master,no
+24,24,"Broken wheat (Dalia)","Rice, grains and cereals",uploaded master,no
+25,25,"Poha (Aval)","Rice, grains and cereals",uploaded master,no
+26,26,"Red poha","Rice, grains and cereals",uploaded master,no
+27,27,"Flattened rice flakes","Rice, grains and cereals",uploaded master,no
+28,28,"Oats","Rice, grains and cereals",uploaded master,no
+29,29,"Rolled oats","Rice, grains and cereals",uploaded master,no
+30,30,"Quinoa","Rice, grains and cereals",uploaded master,no
+31,31,"Barley","Rice, grains and cereals",uploaded master,no
+32,32,"Pearl millet","Rice, grains and cereals",uploaded master,no
+33,33,"Finger millet","Rice, grains and cereals",uploaded master,no
+34,34,"Foxtail millet","Rice, grains and cereals",uploaded master,no
+35,35,"Little millet","Rice, grains and cereals",uploaded master,no
+36,36,"Kodo millet","Rice, grains and cereals",uploaded master,no
+37,37,"Barnyard millet","Rice, grains and cereals",uploaded master,no
+38,38,"Proso millet","Rice, grains and cereals",uploaded master,no
+39,39,"Sabudana","Rice, grains and cereals",uploaded master,no
+40,40,"Corn kernels","Rice, grains and cereals",uploaded master,no
+41,41,"Popcorn kernels","Rice, grains and cereals",uploaded master,no
+42,42,"Vermicelli","Rice, grains and cereals",uploaded master,no
+43,43,"Rice vermicelli","Rice, grains and cereals",uploaded master,no
+44,44,"Wheat vermicelli","Rice, grains and cereals",uploaded master,no
+45,45,"Macaroni","Rice, grains and cereals",uploaded master,no
+46,46,"Spaghetti","Rice, grains and cereals",uploaded master,no
+47,47,"Penne pasta","Rice, grains and cereals",uploaded master,no
+48,48,"Fusilli pasta","Rice, grains and cereals",uploaded master,no
+49,49,"Noodles","Rice, grains and cereals",uploaded master,no
+50,50,"Breakfast cornflakes","Rice, grains and cereals",uploaded master,no
+51,51,"Toor dal","Dals, pulses and legumes",uploaded master,no
+52,52,"Urad dal","Dals, pulses and legumes",uploaded master,no
+53,53,"Split urad dal","Dals, pulses and legumes",uploaded master,no
+54,54,"Whole urad dal","Dals, pulses and legumes",uploaded master,no
+55,55,"Moong dal","Dals, pulses and legumes",uploaded master,no
+56,56,"Split green gram","Dals, pulses and legumes",uploaded master,no
+57,57,"Whole green gram","Dals, pulses and legumes",uploaded master,no
+58,58,"Masoor dal","Dals, pulses and legumes",uploaded master,no
+59,59,"Whole masoor","Dals, pulses and legumes",uploaded master,no
+60,60,"Chana dal","Dals, pulses and legumes",uploaded master,no
+61,61,"Kabuli chana","Dals, pulses and legumes",uploaded master,no
+62,62,"Kala chana","Dals, pulses and legumes",uploaded master,no
+63,63,"Rajma","Dals, pulses and legumes",uploaded master,no
+64,64,"White peas","Dals, pulses and legumes",uploaded master,no
+65,65,"Green peas","Dals, pulses and legumes",uploaded master,no
+66,66,"Black-eyed beans","Dals, pulses and legumes",uploaded master,no
+67,67,"Cowpeas","Dals, pulses and legumes",uploaded master,no
+68,68,"Horse gram","Dals, pulses and legumes",uploaded master,no
+69,69,"Moth beans","Dals, pulses and legumes",uploaded master,no
+70,70,"Whole soybeans","Dals, pulses and legumes",uploaded master,no
+71,71,"Soya chunks","Dals, pulses and legumes",uploaded master,no
+72,72,"Soya granules","Dals, pulses and legumes",uploaded master,no
+73,73,"Roasted gram","Dals, pulses and legumes",uploaded master,no
+74,74,"Fried gram","Dals, pulses and legumes",uploaded master,no
+75,75,"Roasted peanuts","Dals, pulses and legumes",uploaded master,no
+76,76,"Raw peanuts","Dals, pulses and legumes",uploaded master,no
+77,77,"Bengal gram","Dals, pulses and legumes",uploaded master,no
+78,78,"Green lentils","Dals, pulses and legumes",uploaded master,no
+79,79,"Red lentils","Dals, pulses and legumes",uploaded master,no
+80,80,"Yellow split peas","Dals, pulses and legumes",uploaded master,no
+81,81,"Brown chickpeas","Dals, pulses and legumes",uploaded master,no
+82,82,"White chickpeas","Dals, pulses and legumes",uploaded master,no
+83,83,"Dried green peas","Dals, pulses and legumes",uploaded master,no
+84,84,"Dried white peas","Dals, pulses and legumes",uploaded master,no
+85,85,"Dried black beans","Dals, pulses and legumes",uploaded master,no
+86,86,"Kidney beans","Dals, pulses and legumes",uploaded master,no
+87,87,"Lima beans","Dals, pulses and legumes",uploaded master,no
+88,88,"Adzuki beans","Dals, pulses and legumes",uploaded master,no
+89,89,"Sprouting green gram","Dals, pulses and legumes",uploaded master,no
+90,90,"Sprouting horse gram","Dals, pulses and legumes",uploaded master,no
+91,91,"Mixed pulses","Dals, pulses and legumes",uploaded master,no
+92,92,"Mixed lentils","Dals, pulses and legumes",uploaded master,no
+93,93,"Roasted chana","Dals, pulses and legumes",uploaded master,no
+94,94,"Roasted moong","Dals, pulses and legumes",uploaded master,no
+95,95,"Roasted soy nuts","Dals, pulses and legumes",uploaded master,no
+96,96,"Peanut dal","Dals, pulses and legumes",uploaded master,no
+97,97,"Fried chana","Dals, pulses and legumes",uploaded master,no
+98,98,"Dried chickpeas","Dals, pulses and legumes",uploaded master,no
+99,99,"Whole pigeon peas","Dals, pulses and legumes",uploaded master,no
+100,100,"Black gram","Dals, pulses and legumes",uploaded master,no
+101,101,"Sunflower oil","Oils, spices and cooking essentials",uploaded master,no
+102,102,"Groundnut oil","Oils, spices and cooking essentials",uploaded master,no
+103,103,"Gingelly oil","Oils, spices and cooking essentials",uploaded master,no
+104,104,"Coconut oil (cooking)","Oils, spices and cooking essentials",uploaded master,no
+105,105,"Mustard oil","Oils, spices and cooking essentials",uploaded master,no
+106,106,"Rice bran oil","Oils, spices and cooking essentials",uploaded master,no
+107,107,"Soybean oil","Oils, spices and cooking essentials",uploaded master,no
+108,108,"Palmolein oil","Oils, spices and cooking essentials",uploaded master,no
+109,109,"Olive oil","Oils, spices and cooking essentials",uploaded master,no
+110,110,"Ghee","Oils, spices and cooking essentials",uploaded master,no
+111,111,"Butter","Oils, spices and cooking essentials",uploaded master,no
+112,112,"Vanaspati","Oils, spices and cooking essentials",uploaded master,no
+113,113,"White sugar","Oils, spices and cooking essentials",uploaded master,no
+114,114,"Brown sugar","Oils, spices and cooking essentials",uploaded master,no
+115,115,"Jaggery","Oils, spices and cooking essentials",uploaded master,no
+116,116,"Palm jaggery","Oils, spices and cooking essentials",uploaded master,no
+117,117,"Rock salt","Oils, spices and cooking essentials",uploaded master,no
+118,118,"Iodised salt","Oils, spices and cooking essentials",uploaded master,no
+119,119,"Black salt","Oils, spices and cooking essentials",uploaded master,no
+120,120,"Crystal salt","Oils, spices and cooking essentials",uploaded master,no
+121,121,"Turmeric powder","Oils, spices and cooking essentials",uploaded master,no
+122,122,"Chilli powder","Oils, spices and cooking essentials",uploaded master,no
+123,123,"Kashmiri chilli powder","Oils, spices and cooking essentials",uploaded master,no
+124,124,"Coriander powder","Oils, spices and cooking essentials",uploaded master,no
+125,125,"Cumin seeds","Oils, spices and cooking essentials",uploaded master,no
+126,126,"Mustard seeds","Oils, spices and cooking essentials",uploaded master,no
+127,127,"Fenugreek seeds","Oils, spices and cooking essentials",uploaded master,no
+128,128,"Fennel seeds","Oils, spices and cooking essentials",uploaded master,no
+129,129,"Black pepper","Oils, spices and cooking essentials",uploaded master,no
+130,130,"White pepper","Oils, spices and cooking essentials",uploaded master,no
+131,131,"Cardamom","Oils, spices and cooking essentials",uploaded master,no
+132,132,"Cloves","Oils, spices and cooking essentials",uploaded master,no
+133,133,"Cinnamon","Oils, spices and cooking essentials",uploaded master,no
+134,134,"Bay leaves","Oils, spices and cooking essentials",uploaded master,no
+135,135,"Star anise","Oils, spices and cooking essentials",uploaded master,no
+136,136,"Nutmeg","Oils, spices and cooking essentials",uploaded master,no
+137,137,"Mace","Oils, spices and cooking essentials",uploaded master,no
+138,138,"Asafoetida","Oils, spices and cooking essentials",uploaded master,no
+139,139,"Dry red chillies","Oils, spices and cooking essentials",uploaded master,no
+140,140,"Coriander seeds","Oils, spices and cooking essentials",uploaded master,no
+141,141,"Dry ginger powder","Oils, spices and cooking essentials",uploaded master,no
+142,142,"Garlic powder","Oils, spices and cooking essentials",uploaded master,no
+143,143,"Onion powder","Oils, spices and cooking essentials",uploaded master,no
+144,144,"Sambar powder","Oils, spices and cooking essentials",uploaded master,no
+145,145,"Rasam powder","Oils, spices and cooking essentials",uploaded master,no
+146,146,"Garam masala","Oils, spices and cooking essentials",uploaded master,no
+147,147,"Biryani masala","Oils, spices and cooking essentials",uploaded master,no
+148,148,"Chicken masala","Oils, spices and cooking essentials",uploaded master,no
+149,149,"Fish curry masala","Oils, spices and cooking essentials",uploaded master,no
+150,150,"Pepper powder","Oils, spices and cooking essentials",uploaded master,no
+151,151,"Tamarind","South Indian and other cooking ingredients",uploaded master,no
+152,152,"Tomato paste","South Indian and other cooking ingredients",uploaded master,no
+153,153,"Ginger paste","South Indian and other cooking ingredients",uploaded master,no
+154,154,"Garlic paste","South Indian and other cooking ingredients",uploaded master,no
+155,155,"Ginger-garlic paste","South Indian and other cooking ingredients",uploaded master,no
+156,156,"Green chilli paste","South Indian and other cooking ingredients",uploaded master,no
+157,157,"Coconut milk","South Indian and other cooking ingredients",uploaded master,no
+158,158,"Desiccated coconut","South Indian and other cooking ingredients",uploaded master,no
+159,159,"Dry coconut","South Indian and other cooking ingredients",uploaded master,no
+160,160,"Fresh coconut","South Indian and other cooking ingredients",uploaded master,no
+161,161,"Coconut cream","South Indian and other cooking ingredients",uploaded master,no
+162,162,"Curry leaves","South Indian and other cooking ingredients",uploaded master,no
+163,163,"Dried curry leaves","South Indian and other cooking ingredients",uploaded master,no
+164,164,"Coriander leaves","South Indian and other cooking ingredients",uploaded master,no
+165,165,"Mint leaves","South Indian and other cooking ingredients",uploaded master,no
+166,166,"Lemon juice","South Indian and other cooking ingredients",uploaded master,no
+167,167,"Vinegar","South Indian and other cooking ingredients",uploaded master,no
+168,168,"Apple cider vinegar","South Indian and other cooking ingredients",uploaded master,no
+169,169,"Soy sauce","South Indian and other cooking ingredients",uploaded master,no
+170,170,"Chilli sauce","South Indian and other cooking ingredients",uploaded master,no
+171,171,"Tomato ketchup","South Indian and other cooking ingredients",uploaded master,no
+172,172,"Green chilli sauce","South Indian and other cooking ingredients",uploaded master,no
+173,173,"Red chilli sauce","South Indian and other cooking ingredients",uploaded master,no
+174,174,"Schezwan sauce","South Indian and other cooking ingredients",uploaded master,no
+175,175,"Mustard sauce","South Indian and other cooking ingredients",uploaded master,no
+176,176,"Mayonnaise","South Indian and other cooking ingredients",uploaded master,no
+177,177,"Sandwich spread","South Indian and other cooking ingredients",uploaded master,no
+178,178,"Pizza sauce","South Indian and other cooking ingredients",uploaded master,no
+179,179,"Pasta sauce","South Indian and other cooking ingredients",uploaded master,no
+180,180,"Barbecue sauce","South Indian and other cooking ingredients",uploaded master,no
+181,181,"Worcestershire sauce","South Indian and other cooking ingredients",uploaded master,no
+182,182,"Oyster sauce","South Indian and other cooking ingredients",uploaded master,no
+183,183,"Fish sauce","South Indian and other cooking ingredients",uploaded master,no
+184,184,"Pickle masala","South Indian and other cooking ingredients",uploaded master,no
+185,185,"Mango pickle","South Indian and other cooking ingredients",uploaded master,no
+186,186,"Lemon pickle","South Indian and other cooking ingredients",uploaded master,no
+187,187,"Garlic pickle","South Indian and other cooking ingredients",uploaded master,no
+188,188,"Mixed vegetable pickle","South Indian and other cooking ingredients",uploaded master,no
+189,189,"Gongura pickle","South Indian and other cooking ingredients",uploaded master,no
+190,190,"Amla pickle","South Indian and other cooking ingredients",uploaded master,no
+191,191,"Idli podi","South Indian and other cooking ingredients",uploaded master,no
+192,192,"Curry leaf podi","South Indian and other cooking ingredients",uploaded master,no
+193,193,"Paruppu podi","South Indian and other cooking ingredients",uploaded master,no
+194,194,"Peanut chutney powder","South Indian and other cooking ingredients",uploaded master,no
+195,195,"Coconut chutney powder","South Indian and other cooking ingredients",uploaded master,no
+196,196,"Papad","South Indian and other cooking ingredients",uploaded master,no
+197,197,"Appalam","South Indian and other cooking ingredients",uploaded master,no
+198,198,"Vadam","South Indian and other cooking ingredients",uploaded master,no
+199,199,"Banana chips","South Indian and other cooking ingredients",uploaded master,no
+200,200,"Fryums","South Indian and other cooking ingredients",uploaded master,no
+201,201,"Fresh milk","Dairy, eggs and bakery products",uploaded master,no
+202,202,"Toned milk","Dairy, eggs and bakery products",uploaded master,no
+203,203,"Full cream milk","Dairy, eggs and bakery products",uploaded master,no
+204,204,"Skimmed milk","Dairy, eggs and bakery products",uploaded master,no
+205,205,"UHT milk","Dairy, eggs and bakery products",uploaded master,no
+206,206,"Curd","Dairy, eggs and bakery products",uploaded master,no
+207,207,"Greek yogurt","Dairy, eggs and bakery products",uploaded master,no
+208,208,"Flavoured yogurt","Dairy, eggs and bakery products",uploaded master,no
+209,209,"Buttermilk","Dairy, eggs and bakery products",uploaded master,no
+210,210,"Lassi","Dairy, eggs and bakery products",uploaded master,no
+211,211,"Paneer","Dairy, eggs and bakery products",uploaded master,no
+212,212,"Tofu","Dairy, eggs and bakery products",uploaded master,no
+213,213,"Cheddar cheese","Dairy, eggs and bakery products",uploaded master,no
+214,214,"Mozzarella cheese","Dairy, eggs and bakery products",uploaded master,no
+215,215,"Processed cheese","Dairy, eggs and bakery products",uploaded master,no
+216,216,"Cheese slices","Dairy, eggs and bakery products",uploaded master,no
+217,217,"Cheese spread","Dairy, eggs and bakery products",uploaded master,no
+218,218,"Cream cheese","Dairy, eggs and bakery products",uploaded master,no
+219,219,"Fresh cream","Dairy, eggs and bakery products",uploaded master,no
+220,220,"Whipping cream","Dairy, eggs and bakery products",uploaded master,no
+221,221,"Condensed milk","Dairy, eggs and bakery products",uploaded master,no
+222,222,"Milk powder","Dairy, eggs and bakery products",uploaded master,no
+223,223,"Dairy whitener","Dairy, eggs and bakery products",uploaded master,no
+224,224,"Ice cream","Dairy, eggs and bakery products",uploaded master,no
+225,225,"Kulfi","Dairy, eggs and bakery products",uploaded master,no
+226,226,"Frozen yogurt","Dairy, eggs and bakery products",uploaded master,no
+227,227,"Eggs","Dairy, eggs and bakery products",uploaded master,no
+228,228,"Brown eggs","Dairy, eggs and bakery products",uploaded master,no
+229,229,"Bread","Dairy, eggs and bakery products",uploaded master,no
+230,230,"Whole wheat bread","Dairy, eggs and bakery products",uploaded master,no
+231,231,"Multigrain bread","Dairy, eggs and bakery products",uploaded master,no
+232,232,"Milk bread","Dairy, eggs and bakery products",uploaded master,no
+233,233,"Brown bread","Dairy, eggs and bakery products",uploaded master,no
+234,234,"Burger buns","Dairy, eggs and bakery products",uploaded master,no
+235,235,"Pav buns","Dairy, eggs and bakery products",uploaded master,no
+236,236,"Hot dog buns","Dairy, eggs and bakery products",uploaded master,no
+237,237,"Pizza base","Dairy, eggs and bakery products",uploaded master,no
+238,238,"Garlic bread","Dairy, eggs and bakery products",uploaded master,no
+239,239,"Rusk","Dairy, eggs and bakery products",uploaded master,no
+240,240,"Khari biscuits","Dairy, eggs and bakery products",uploaded master,no
+241,241,"Croissants","Dairy, eggs and bakery products",uploaded master,no
+242,242,"Muffins","Dairy, eggs and bakery products",uploaded master,no
+243,243,"Cupcakes","Dairy, eggs and bakery products",uploaded master,no
+244,244,"Donuts","Dairy, eggs and bakery products",uploaded master,no
+245,245,"Fruit cake","Dairy, eggs and bakery products",uploaded master,no
+246,246,"Plum cake","Dairy, eggs and bakery products",uploaded master,no
+247,247,"Sandwich bread rolls","Dairy, eggs and bakery products",uploaded master,no
+248,248,"Pita bread","Dairy, eggs and bakery products",uploaded master,no
+249,249,"Tortilla wraps","Dairy, eggs and bakery products",uploaded master,no
+250,250,"Wheat chapati","Dairy, eggs and bakery products",uploaded master,no
+251,251,"Onion","Fruits and vegetables",uploaded master,no
+252,252,"Small onion (Shallots)","Fruits and vegetables",uploaded master,no
+253,253,"Tomato","Fruits and vegetables",uploaded master,no
+254,254,"Potato","Fruits and vegetables",uploaded master,no
+255,255,"Sweet potato","Fruits and vegetables",uploaded master,no
+256,256,"Carrot","Fruits and vegetables",uploaded master,no
+257,257,"Beetroot","Fruits and vegetables",uploaded master,no
+258,258,"Radish","Fruits and vegetables",uploaded master,no
+259,259,"Cucumber","Fruits and vegetables",uploaded master,no
+260,260,"Green cucumber","Fruits and vegetables",uploaded master,no
+261,261,"Brinjal","Fruits and vegetables",uploaded master,no
+262,262,"Drumstick","Fruits and vegetables",uploaded master,no
+263,263,"Ladies finger","Fruits and vegetables",uploaded master,no
+264,264,"Bitter gourd","Fruits and vegetables",uploaded master,no
+265,265,"Bottle gourd","Fruits and vegetables",uploaded master,no
+266,266,"Ridge gourd","Fruits and vegetables",uploaded master,no
+267,267,"Snake gourd","Fruits and vegetables",uploaded master,no
+268,268,"Ash gourd","Fruits and vegetables",uploaded master,no
+269,269,"Pumpkin","Fruits and vegetables",uploaded master,no
+270,270,"Cabbage","Fruits and vegetables",uploaded master,no
+271,271,"Cauliflower","Fruits and vegetables",uploaded master,no
+272,272,"Broccoli","Fruits and vegetables",uploaded master,no
+273,273,"Capsicum","Fruits and vegetables",uploaded master,no
+274,274,"Green beans","Fruits and vegetables",uploaded master,no
+275,275,"Cluster beans","Fruits and vegetables",uploaded master,no
+276,276,"Broad beans","Fruits and vegetables",uploaded master,no
+277,278,"Raw banana","Fruits and vegetables",uploaded master,no
+278,279,"Plantain","Fruits and vegetables",uploaded master,no
+279,280,"Raw mango","Fruits and vegetables",uploaded master,no
+280,281,"Spinach","Fruits and vegetables",uploaded master,no
+281,282,"Amaranth leaves","Fruits and vegetables",uploaded master,no
+282,283,"Fenugreek leaves","Fruits and vegetables",uploaded master,no
+283,287,"Lettuce","Fruits and vegetables",uploaded master,no
+284,288,"Spring onion","Fruits and vegetables",uploaded master,no
+285,289,"Garlic","Fruits and vegetables",uploaded master,no
+286,290,"Ginger","Fruits and vegetables",uploaded master,no
+287,291,"Green chilli","Fruits and vegetables",uploaded master,no
+288,292,"Lemon","Fruits and vegetables",uploaded master,no
+289,293,"Coconut","Fruits and vegetables",uploaded master,no
+290,294,"Mushroom","Fruits and vegetables",uploaded master,no
+291,295,"Sweet corn","Fruits and vegetables",uploaded master,no
+292,296,"Celery","Fruits and vegetables",uploaded master,no
+293,297,"Zucchini","Fruits and vegetables",uploaded master,no
+294,298,"Chayote","Fruits and vegetables",uploaded master,no
+295,299,"Taro root","Fruits and vegetables",uploaded master,no
+296,300,"Tapioca","Fruits and vegetables",uploaded master,no
+297,301,"Banana","Fruits, dry fruits and nuts",uploaded master,no
+298,302,"Apple","Fruits, dry fruits and nuts",uploaded master,no
+299,303,"Orange","Fruits, dry fruits and nuts",uploaded master,no
+300,304,"Mosambi","Fruits, dry fruits and nuts",uploaded master,no
+301,305,"Grapes","Fruits, dry fruits and nuts",uploaded master,no
+302,306,"Watermelon","Fruits, dry fruits and nuts",uploaded master,no
+303,307,"Muskmelon","Fruits, dry fruits and nuts",uploaded master,no
+304,308,"Papaya","Fruits, dry fruits and nuts",uploaded master,no
+305,309,"Pineapple","Fruits, dry fruits and nuts",uploaded master,no
+306,310,"Mango","Fruits, dry fruits and nuts",uploaded master,no
+307,311,"Pomegranate","Fruits, dry fruits and nuts",uploaded master,no
+308,312,"Guava","Fruits, dry fruits and nuts",uploaded master,no
+309,313,"Sapota","Fruits, dry fruits and nuts",uploaded master,no
+310,314,"Jackfruit","Fruits, dry fruits and nuts",uploaded master,no
+311,315,"Dragon fruit","Fruits, dry fruits and nuts",uploaded master,no
+312,316,"Kiwi","Fruits, dry fruits and nuts",uploaded master,no
+313,317,"Pear","Fruits, dry fruits and nuts",uploaded master,no
+314,318,"Peach","Fruits, dry fruits and nuts",uploaded master,no
+315,319,"Plum","Fruits, dry fruits and nuts",uploaded master,no
+316,320,"Strawberry","Fruits, dry fruits and nuts",uploaded master,no
+317,321,"Blueberry","Fruits, dry fruits and nuts",uploaded master,no
+318,322,"Avocado","Fruits, dry fruits and nuts",uploaded master,no
+319,323,"Chikoo","Fruits, dry fruits and nuts",uploaded master,no
+320,324,"Custard apple","Fruits, dry fruits and nuts",uploaded master,no
+321,325,"Amla","Fruits, dry fruits and nuts",uploaded master,no
+322,326,"Sweet lime","Fruits, dry fruits and nuts",uploaded master,no
+323,327,"Dates","Fruits, dry fruits and nuts",uploaded master,no
+324,328,"Raisins","Fruits, dry fruits and nuts",uploaded master,no
+325,329,"Black raisins","Fruits, dry fruits and nuts",uploaded master,no
+326,330,"Almonds","Fruits, dry fruits and nuts",uploaded master,no
+327,331,"Cashews","Fruits, dry fruits and nuts",uploaded master,no
+328,332,"Pistachios","Fruits, dry fruits and nuts",uploaded master,no
+329,333,"Walnuts","Fruits, dry fruits and nuts",uploaded master,no
+330,334,"Hazelnuts","Fruits, dry fruits and nuts",uploaded master,no
+331,335,"Peanuts","Fruits, dry fruits and nuts",uploaded master,no
+332,336,"Pine nuts","Fruits, dry fruits and nuts",uploaded master,no
+333,337,"Brazil nuts","Fruits, dry fruits and nuts",uploaded master,no
+334,338,"Dried figs","Fruits, dry fruits and nuts",uploaded master,no
+335,339,"Dried apricots","Fruits, dry fruits and nuts",uploaded master,no
+336,340,"Prunes","Fruits, dry fruits and nuts",uploaded master,no
+337,341,"Dried cranberries","Fruits, dry fruits and nuts",uploaded master,no
+338,342,"Dried blueberries","Fruits, dry fruits and nuts",uploaded master,no
+339,343,"Pumpkin seeds","Fruits, dry fruits and nuts",uploaded master,no
+340,344,"Sunflower seeds","Fruits, dry fruits and nuts",uploaded master,no
+341,345,"Chia seeds","Fruits, dry fruits and nuts",uploaded master,no
+342,346,"Flax seeds","Fruits, dry fruits and nuts",uploaded master,no
+343,347,"Sesame seeds","Fruits, dry fruits and nuts",uploaded master,no
+344,348,"Watermelon seeds","Fruits, dry fruits and nuts",uploaded master,no
+345,349,"Melon seeds","Fruits, dry fruits and nuts",uploaded master,no
+346,350,"Mixed dry fruits","Fruits, dry fruits and nuts",uploaded master,no
+347,351,"Marie biscuits","Snacks, sweets and packaged foods",uploaded master,no
+348,352,"Glucose biscuits","Snacks, sweets and packaged foods",uploaded master,no
+349,353,"Cream biscuits","Snacks, sweets and packaged foods",uploaded master,no
+350,354,"Chocolate biscuits","Snacks, sweets and packaged foods",uploaded master,no
+351,355,"Digestive biscuits","Snacks, sweets and packaged foods",uploaded master,no
+352,356,"Coconut biscuits","Snacks, sweets and packaged foods",uploaded master,no
+353,357,"Cookies","Snacks, sweets and packaged foods",uploaded master,no
+354,358,"Crackers","Snacks, sweets and packaged foods",uploaded master,no
+355,359,"Potato chips","Snacks, sweets and packaged foods",uploaded master,no
+356,361,"Tapioca chips","Snacks, sweets and packaged foods",uploaded master,no
+357,362,"Murukku","Snacks, sweets and packaged foods",uploaded master,no
+358,363,"Mixture","Snacks, sweets and packaged foods",uploaded master,no
+359,364,"Sev","Snacks, sweets and packaged foods",uploaded master,no
+360,365,"Bhujia","Snacks, sweets and packaged foods",uploaded master,no
+361,366,"Masala peanuts","Snacks, sweets and packaged foods",uploaded master,no
+362,367,"Salted peanuts","Snacks, sweets and packaged foods",uploaded master,no
+363,368,"Popcorn","Snacks, sweets and packaged foods",uploaded master,no
+364,369,"Nachos","Snacks, sweets and packaged foods",uploaded master,no
+365,370,"Tortilla chips","Snacks, sweets and packaged foods",uploaded master,no
+366,371,"Instant noodles","Snacks, sweets and packaged foods",uploaded master,no
+367,372,"Cup noodles","Snacks, sweets and packaged foods",uploaded master,no
+368,373,"Instant pasta","Snacks, sweets and packaged foods",uploaded master,no
+369,374,"Ready-to-eat poha","Snacks, sweets and packaged foods",uploaded master,no
+370,375,"Ready-to-eat upma","Snacks, sweets and packaged foods",uploaded master,no
+371,376,"Instant idli mix","Snacks, sweets and packaged foods",uploaded master,no
+372,377,"Instant dosa mix","Snacks, sweets and packaged foods",uploaded master,no
+373,378,"Instant appam mix","Snacks, sweets and packaged foods",uploaded master,no
+374,379,"Gulab jamun mix","Snacks, sweets and packaged foods",uploaded master,no
+375,380,"Rava kesari mix","Snacks, sweets and packaged foods",uploaded master,no
+376,381,"Cake mix","Snacks, sweets and packaged foods",uploaded master,no
+377,382,"Pancake mix","Snacks, sweets and packaged foods",uploaded master,no
+378,383,"Chocolate bars","Snacks, sweets and packaged foods",uploaded master,no
+379,384,"Candy","Snacks, sweets and packaged foods",uploaded master,no
+380,385,"Lollipops","Snacks, sweets and packaged foods",uploaded master,no
+381,386,"Toffees","Snacks, sweets and packaged foods",uploaded master,no
+382,387,"Chewing gum","Snacks, sweets and packaged foods",uploaded master,no
+383,388,"Marshmallows","Snacks, sweets and packaged foods",uploaded master,no
+384,389,"Jelly","Snacks, sweets and packaged foods",uploaded master,no
+385,390,"Peanut chikki","Snacks, sweets and packaged foods",uploaded master,no
+386,391,"Sesame chikki","Snacks, sweets and packaged foods",uploaded master,no
+387,392,"Laddu","Snacks, sweets and packaged foods",uploaded master,no
+388,393,"Mysore pak","Snacks, sweets and packaged foods",uploaded master,no
+389,394,"Soan papdi","Snacks, sweets and packaged foods",uploaded master,no
+390,395,"Halwa","Snacks, sweets and packaged foods",uploaded master,no
+391,396,"Rasgulla","Snacks, sweets and packaged foods",uploaded master,no
+392,397,"Milk peda","Snacks, sweets and packaged foods",uploaded master,no
+393,398,"Chocolates","Snacks, sweets and packaged foods",uploaded master,no
+394,399,"Energy bars","Snacks, sweets and packaged foods",uploaded master,no
+395,400,"Protein bars","Snacks, sweets and packaged foods",uploaded master,no
+396,401,"Tea powder","Beverages and breakfast products",uploaded master,no
+397,402,"Green tea","Beverages and breakfast products",uploaded master,no
+398,403,"Black tea","Beverages and breakfast products",uploaded master,no
+399,404,"Masala tea","Beverages and breakfast products",uploaded master,no
+400,405,"Instant coffee","Beverages and breakfast products",uploaded master,no
+401,406,"Filter coffee powder","Beverages and breakfast products",uploaded master,no
+402,407,"Coffee beans","Beverages and breakfast products",uploaded master,no
+403,408,"Drinking chocolate powder","Beverages and breakfast products",uploaded master,no
+404,409,"Cocoa powder","Beverages and breakfast products",uploaded master,no
+405,410,"Malted health drink","Beverages and breakfast products",uploaded master,no
+406,411,"Chocolate health drink","Beverages and breakfast products",uploaded master,no
+407,412,"Badam drink mix","Beverages and breakfast products",uploaded master,no
+408,413,"Rose milk mix","Beverages and breakfast products",uploaded master,no
+409,414,"Horlicks-style malt drink","Beverages and breakfast products",uploaded master,no
+410,415,"Instant soup","Beverages and breakfast products",uploaded master,no
+411,416,"Tomato soup mix","Beverages and breakfast products",uploaded master,no
+412,417,"Sweet corn soup mix","Beverages and breakfast products",uploaded master,no
+413,418,"Lemon juice concentrate","Beverages and breakfast products",uploaded master,no
+414,419,"Mango juice","Beverages and breakfast products",uploaded master,no
+415,420,"Orange juice","Beverages and breakfast products",uploaded master,no
+416,421,"Apple juice","Beverages and breakfast products",uploaded master,no
+417,422,"Mixed fruit juice","Beverages and breakfast products",uploaded master,no
+418,423,"Coconut water","Beverages and breakfast products",uploaded master,no
+419,424,"Packaged drinking water","Beverages and breakfast products",uploaded master,no
+420,425,"Soda water","Beverages and breakfast products",uploaded master,no
+421,426,"Cola","Beverages and breakfast products",uploaded master,no
+422,427,"Lemon soft drink","Beverages and breakfast products",uploaded master,no
+423,428,"Orange soft drink","Beverages and breakfast products",uploaded master,no
+424,429,"Energy drink","Beverages and breakfast products",uploaded master,no
+425,430,"Sports drink","Beverages and breakfast products",uploaded master,no
+426,431,"Flavoured milk","Beverages and breakfast products",uploaded master,no
+427,432,"Chocolate milk","Beverages and breakfast products",uploaded master,no
+428,433,"Badam milk","Beverages and breakfast products",uploaded master,no
+429,434,"Rose milk","Beverages and breakfast products",uploaded master,no
+430,435,"Nannari syrup","Beverages and breakfast products",uploaded master,no
+431,436,"Sharbat syrup","Beverages and breakfast products",uploaded master,no
+432,437,"Falooda mix","Beverages and breakfast products",uploaded master,no
+433,438,"Jelly drink mix","Beverages and breakfast products",uploaded master,no
+434,439,"Instant lemonade mix","Beverages and breakfast products",uploaded master,no
+435,440,"Iced tea mix","Beverages and breakfast products",uploaded master,no
+436,441,"Breakfast muesli","Beverages and breakfast products",uploaded master,no
+437,442,"Granola","Beverages and breakfast products",uploaded master,no
+438,443,"Wheat flakes","Beverages and breakfast products",uploaded master,no
+439,444,"Choco flakes","Beverages and breakfast products",uploaded master,no
+440,445,"Oatmeal","Beverages and breakfast products",uploaded master,no
+441,446,"Peanut butter","Beverages and breakfast products",uploaded master,no
+442,447,"Almond butter","Beverages and breakfast products",uploaded master,no
+443,448,"Fruit jam","Beverages and breakfast products",uploaded master,no
+444,449,"Mixed fruit jam","Beverages and breakfast products",uploaded master,no
+445,450,"Honey","Beverages and breakfast products",uploaded master,no
+446,451,"Bathing soap","Personal care, cleaning and household essentials",uploaded master,no
+447,452,"Handwash","Personal care, cleaning and household essentials",uploaded master,no
+448,453,"Body wash","Personal care, cleaning and household essentials",uploaded master,no
+449,454,"Shampoo","Personal care, cleaning and household essentials",uploaded master,no
+450,455,"Anti-dandruff shampoo","Personal care, cleaning and household essentials",uploaded master,no
+451,456,"Hair conditioner","Personal care, cleaning and household essentials",uploaded master,no
+452,457,"Hair oil","Personal care, cleaning and household essentials",uploaded master,no
+453,458,"Hair serum","Personal care, cleaning and household essentials",uploaded master,no
+454,459,"Hair gel","Personal care, cleaning and household essentials",uploaded master,no
+455,460,"Toothpaste","Personal care, cleaning and household essentials",uploaded master,no
+456,461,"Toothbrush","Personal care, cleaning and household essentials",uploaded master,no
+457,462,"Mouthwash","Personal care, cleaning and household essentials",uploaded master,no
+458,463,"Dental floss","Personal care, cleaning and household essentials",uploaded master,no
+459,464,"Tongue cleaner","Personal care, cleaning and household essentials",uploaded master,no
+460,465,"Face wash","Personal care, cleaning and household essentials",uploaded master,no
+461,466,"Face cream","Personal care, cleaning and household essentials",uploaded master,no
+462,467,"Moisturizer","Personal care, cleaning and household essentials",uploaded master,no
+463,468,"Sunscreen","Personal care, cleaning and household essentials",uploaded master,no
+464,469,"Talcum powder","Personal care, cleaning and household essentials",uploaded master,no
+465,470,"Deodorant","Personal care, cleaning and household essentials",uploaded master,no
+466,471,"Perfume","Personal care, cleaning and household essentials",uploaded master,no
+467,472,"Sanitary pads","Personal care, cleaning and household essentials",uploaded master,no
+468,473,"Pantyliners","Personal care, cleaning and household essentials",uploaded master,no
+469,474,"Toilet paper","Personal care, cleaning and household essentials",uploaded master,no
+470,475,"Wet wipes","Personal care, cleaning and household essentials",uploaded master,no
+471,476,"Hand sanitizer","Personal care, cleaning and household essentials",uploaded master,no
+472,477,"Laundry detergent powder","Personal care, cleaning and household essentials",uploaded master,no
+473,478,"Liquid detergent","Personal care, cleaning and household essentials",uploaded master,no
+474,479,"Fabric softener","Personal care, cleaning and household essentials",uploaded master,no
+475,480,"Detergent bar","Personal care, cleaning and household essentials",uploaded master,no
+476,481,"Dishwashing liquid","Personal care, cleaning and household essentials",uploaded master,no
+477,482,"Dishwashing bar","Personal care, cleaning and household essentials",uploaded master,no
+478,483,"Floor cleaner","Personal care, cleaning and household essentials",uploaded master,no
+479,484,"Toilet cleaner","Personal care, cleaning and household essentials",uploaded master,no
+480,485,"Bathroom cleaner","Personal care, cleaning and household essentials",uploaded master,no
+481,486,"Glass cleaner","Personal care, cleaning and household essentials",uploaded master,no
+482,487,"Kitchen degreaser","Personal care, cleaning and household essentials",uploaded master,no
+483,488,"Bleaching powder","Personal care, cleaning and household essentials",uploaded master,no
+484,489,"Disinfectant liquid","Personal care, cleaning and household essentials",uploaded master,no
+485,490,"Garbage bags","Personal care, cleaning and household essentials",uploaded master,no
+486,491,"Scrub pads","Personal care, cleaning and household essentials",uploaded master,no
+487,492,"Steel scrubber","Personal care, cleaning and household essentials",uploaded master,no
+488,493,"Cleaning brushes","Personal care, cleaning and household essentials",uploaded master,no
+489,494,"Brooms","Personal care, cleaning and household essentials",uploaded master,no
+490,495,"Mops","Personal care, cleaning and household essentials",uploaded master,no
+491,496,"Aluminium foil","Personal care, cleaning and household essentials",uploaded master,no
+492,497,"Cling film","Personal care, cleaning and household essentials",uploaded master,no
+493,498,"Paper napkins","Personal care, cleaning and household essentials",uploaded master,no
+494,499,"Kitchen tissue rolls","Personal care, cleaning and household essentials",uploaded master,no
+495,500,"Mosquito repellent","Personal care, cleaning and household essentials",uploaded master,no
+496,501,"Tamarind paste","South Indian & Cooking Ingredients",approved addition,no
+497,502,"Rice flour","Rice, Grains & Cereals",approved addition,yes
+498,503,"Roasted gram","Dals, Pulses & Legumes",approved addition,yes
+499,504,"Papad","South Indian & Cooking Ingredients",approved addition,yes
+500,505,"Sambar powder","South Indian & Cooking Ingredients",approved addition,yes
