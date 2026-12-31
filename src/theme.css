@@ -3,20 +3,29 @@
    ================================================================ */
 
 .app {
-  /* Core Dark Futuristic Palette */
-  --bg: #191A2E;
-  --bg-elev: #15213D;
-  --sidebar-bg: #15213D;
-  --panel: rgba(15, 51, 96, 0.92);
-  --panel-solid: #0F3360;
-  --panel2: #15213D;
-  --line: rgba(132, 165, 207, 0.19);
+  /* Dark palette contract plus aliases consumed by the existing component CSS. */
+  --background: #191A2E;
+  --sidebar: #15213D;
+  --surface: #0F3360;
+  --surface-secondary: #15213D;
+  --primary: #E94561;
+  --primary-hover: #D73552;
+  --text-primary: #F9F9F9;
+  --text-secondary: #A8B2C8;
+  --border: #303B58;
+  --bg: var(--background);
+  --bg-elev: var(--sidebar);
+  --sidebar-bg: var(--sidebar);
+  --panel: var(--surface);
+  --panel-solid: var(--surface);
+  --panel2: var(--surface-secondary);
+  --line: var(--border);
   --line-strong: rgba(233, 69, 97, 0.48);
-  --text: #F9F9F9;
+  --text: var(--text-primary);
   --soft: #c5d0e2;
-  --muted: #9baac2;
-  --accent: #E94561;
-  --accent2: #f0647a;
+  --muted: var(--text-secondary);
+  --accent: var(--primary);
+  --accent2: var(--primary-hover);
   --accent-deep: #5a243b;
   --cyan: #f1788d;
   --cyan-soft: rgba(233, 69, 97, 0.14);
